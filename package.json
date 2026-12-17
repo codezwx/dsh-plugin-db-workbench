@@ -45,11 +45,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/codez-yydd/dsh-plugin-db-workbench.git"
+    "url": "git+https://github.com/codezwx/dsh-plugin-db-workbench.git"
   },
-  "homepage": "https://github.com/codez-yydd/dsh-plugin-db-workbench#readme",
+  "homepage": "https://github.com/codezwx/dsh-plugin-db-workbench#readme",
   "bugs": {
-    "url": "https://github.com/codez-yydd/dsh-plugin-db-workbench/issues"
+    "url": "https://github.com/codezwx/dsh-plugin-db-workbench/issues"
   },
   "author": "codez-yydd",
   "license": "MIT",

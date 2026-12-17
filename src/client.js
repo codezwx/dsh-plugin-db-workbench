@@ -1,5 +1,11 @@
 /* global window, document, fetch, AbortController, Blob, URL, navigator, setTimeout, clearTimeout, requestAnimationFrame */
 import { createSqlEditor } from './editor.js'
+import {
+  WIRE_NULL, WIRE_DEFAULT, emptyTableEdit, isLosslessCellTag, wireFromInput, wireToEditorText,
+  rowIdentity, captureRowOriginal, canEditExistingCell, applyLocalCellEdit, stageRowDelete,
+  stageRowInsert, setInsertCell, removeInsertRow, undoCell, undoRow, clearTableEdit,
+  markCommitUnknown, pendingSummary, toMutationOperations, totalPendingWorkspace,
+} from './table-editor.js'
 // DSH loads this prebuilt browser entry from the package's ./client export.
 window.__ModuleLoader__.load({
   id: 'dsh-plugin-db-workbench',
@@ -267,6 +273,87 @@ window.__ModuleLoader__.load({
       tableQueryScope: '筛选范围',
       tableExecutedSql: '实际执行的 SQL',
       sortColumnHint: '点击按 {name} 排序；Shift+点击追加多列',
+      editToolbarLabel: '表格编辑暂存操作',
+      editAddRow: '新增行',
+      editAddRowTitle: '新增一行本地草稿；未提交前不会写入数据库',
+      editDeleteRow: '删除选中行',
+      editDeleteRowTitle: '将选中行标记为待删除；新增行则取消新增；提交前可撤销',
+      editUndoSelected: '撤销选中',
+      editUndoSelectedTitle: '按当前选区撤销单元格改动或取消整行标记（待删除行会先恢复并保留已暂存的修改）',
+      editUndoAll: '全部撤销',
+      editCountUpdates: '修改 {count}',
+      editCountInserts: '新增 {count}',
+      editCountDeletes: '删除 {count}',
+      editCommit: '提交 {count} 项',
+      editCommitting: '提交中…',
+      editCommitTitle: '在单个数据库事务中提交全部草稿；失败整批回滚；也可在网格内按 Ctrl+Enter',
+      editNothingToCommit: '没有待提交的本地改动。',
+      editCommitSuccess: '事务已提交：更新 {updated}、新增 {inserted}、删除 {deleted} · {ms} ms',
+      editCommitSuccessRefreshFailed: '事务已提交（更新 {updated}、新增 {inserted}、删除 {deleted}），但随后刷新表数据失败；请手动刷新核对，不要重复提交。',
+      editOutcomeUnknown: '提交请求已发出但结果未知：连接中断、进程失败或超时都可能已经提交或仍可回滚。请先刷新并用独立连接核对数据库最终状态；不要盲目重复提交。',
+      editUnknownLocked: '上次提交结果未知，已锁定编辑与撤销。请先刷新并用独立连接核对数据库，再点击“我已核对，继续编辑”。',
+      editUnknownAcknowledge: '我已核对，继续编辑',
+      editUnknownAcknowledged: '已解除结果未知锁定；草稿仍保留，请根据核对结果决定撤销或重新提交。',
+      editConflictDetected: '提交已整批回滚：原行缺失、主键变化或受保护列已被其他连接修改（乐观冲突）。草稿已保留。',
+      editConstraintRolledBack: '数据库约束或输入错误：整批事务已回滚，草稿已保留；请修改后重试。',
+      editRestoreDeletedUndoHint: '已恢复待删除行；该行先前暂存的单元格修改仍保留。',
+      editUndoApplied: '已撤销选区内的本地改动。',
+      editUndoAllApplied: '已撤销全部未提交改动。',
+      editInsertCancelled: '已取消新增行（新增与删除相互抵消）。',
+      editSubmittingLocked: '该表正在提交事务，编辑、筛选、排序、分页与列设置暂时冻结。',
+      editMemoryOnlyNotice: '编辑草稿仅保存在当前页面内存，不会写入磁盘；刷新/关闭页面会丢失（已提示）。按工作区+连接+库+schema+表隔离，切换工作区、表、页面、筛选或排序都会保留。',
+      editConnectionBlockedDrafts: '该连接有 {count} 项未提交的表格改动。请先撤销或提交，再修改连接配置或删除连接。',
+      editConnectionBlockedSubmitting: '该连接正在提交表格事务，暂时不能修改配置、删除或切换目标。',
+      editViewReadOnly: '视图、物化视图或外部表为只读，只能查看和提取数据。',
+      editNotBaseTable: '仅真实基础表支持表格编辑。',
+      editNonTransactional: '该存储引擎不能保证事务回滚，已禁用编辑。',
+      editMetadataUnavailable: '缺少完整列/主键/生成列元数据，已禁用编辑。',
+      editTooWide: '表结构过宽或元数据被截断，不能安全定位行，已禁用编辑。',
+      editNoPrimaryKey: '该表没有声明主键，只能新增和查看；更新与删除已禁用（不会用可变行号或猜测唯一键代替）。',
+      editPrimaryKeyReadOnly: '主键列暂不支持直接编辑；可按原主键修改其他列、删除行或新增行。',
+      editGeneratedColumn: '数据库生成列不可编辑或赋值；由数据库计算。',
+      editLossyCell: '该单元格是预览、截断值或毫秒日期序列化，无法无损读取/回读，不能用于编辑、原键或冲突校验。',
+      editHiddenPrimaryKey: '主键列在当前结果中隐藏；请先在列管理中显示完整主键后再编辑或删除。',
+      editHiddenPrimaryKeyHint: '主键列 {columns} 未包含在当前投影中：更新与删除暂不可用。显示完整主键后才能安全定位并保护行。',
+      editShowPrimaryKeys: '显示主键列',
+      editNullPrimaryKey: '主键值为 NULL，无法安全定位唯一行。',
+      editLossyPrimaryKey: '主键值是有损预览，不能作为安全行标识。',
+      editInvalidPrimaryKey: '主键值无法无损表示为受支持的类型。',
+      editInvalidBoolean: '布尔值请输入 true 或 false（可点 NULL / DEFAULT 按钮设置特殊值）。',
+      editInvalidNumber: '该数值列只接受精确十进制数字；不支持指数、NaN 或 Infinity。',
+      editDeleteHiddenColumns: '删除需要保护整行原值；请先显示全部非生成列，再标记删除。',
+      editDeleteLossyCell: '该行包含有损/截断值或毫秒日期，无法保护完整原始行，不能安全删除。',
+      editDeleteUnsupported: '当前对象或行不满足安全删除条件。',
+      editInsertUnsupported: '当前对象不支持新增行。',
+      editUpdateUnsupported: '当前对象不支持更新。',
+      editUnsupported: '当前对象不支持表格编辑。',
+      editUnknownColumn: '列元数据不存在。',
+      editPendingDelete: '该行已标记待删除；可先撤销后再编辑。',
+      editDefaultUpdateUnsupported: 'SQLite 的 UPDATE 不支持 SET col = DEFAULT；可手工输入值或选择 NULL/空串（INSERT 仍支持 DEFAULT）。',
+      editCellInputLabel: '编辑列 {column} 的值',
+      editCellEditorLabel: '单元格本地编辑',
+      editingCell: '编辑 {column}（仅暂存，未发送数据库）',
+      editCellKeysHint: 'Enter 确认本地编辑 · Esc 取消当前输入 · Ctrl+Enter 确认并提交整批',
+      editConfirmLocal: '确认本地',
+      editCancelLocal: '取消输入',
+      editNullButton: 'NULL',
+      editEmptyButton: "'' 空串",
+      editDefault: 'DEFAULT',
+      editDefaultTitle: '使用数据库默认值（INSERT 省略该列；MySQL/PostgreSQL UPDATE 使用 SET col = DEFAULT）',
+      editInsertRowNumber: '新增行 {n}',
+      editInsertRowPick: '选择新增行草稿 {n}',
+      editInsertCellTitle: '列 {column}：双击/F2 编辑本地草稿',
+      editCellModifiedTitle: '列 {column}：已本地修改（未提交）；双击/F2 可继续修改',
+      editClickToEdit: '点击列名或值编辑本地草稿',
+      editInsertDraftTitle: '新增行草稿 {n}',
+      editInsertHiddenToggle: '新增行 {n} · 隐藏可填列 {count}（展开/收起）',
+      editInsertDefaultHint: '网格内可直接双击/F2 编辑可见列；这里仅补充隐藏列。留空=DEFAULT，空字符串请用空串按钮。',
+      extractorDraftRowNoData: '新增行草稿仅本地暂存，提交前不参与数据提取。',
+      'error.EDIT_CONFLICT': '检测到并发修改或原行已变化；整批事务已回滚。',
+      'error.EDIT_CONSTRAINT': '数据库约束或类型校验失败；整批事务已回滚。',
+      'error.EDIT_OUTCOME_UNKNOWN': '事务提交结果未知，请核对数据库，不要盲目重复提交。',
+      'error.EDIT_UNSUPPORTED': '该表不满足安全事务编辑条件。',
+      'error.EDIT_PRIMARY_KEY_READONLY': '主键列不可直接更新。',
       extractorTitle: '数据提取器',
       extractorFormatLabel: '提取格式',
       extractorHeader: '包含表头',
@@ -315,9 +402,17 @@ window.__ModuleLoader__.load({
       fieldUsername: '用户名',
       fieldPassword: '密码',
       fieldSslMode: 'TLS 模式',
-      fieldClearPassword: '清除本次运行中保存的密码',
+      fieldRememberCredential: '在本机记住密码（Windows DPAPI 加密保存）',
+      fieldClearPassword: '清除密码（同时清除本次会话与本机记住）',
       passwordStoredPlaceholder: '已在本次 Host 内存中保存；留空保持不变',
-      passwordNewPlaceholder: '输入密码（仅保存在本次 Host 内存）',
+      passwordRememberedPlaceholder: '已在本机加密记住；留空保持不变',
+      passwordNewPlaceholder: '输入密码（仅勾选记住时加密保存到本机）',
+      credentialRememberedStatus: '已在本机记住密码：密文由当前 Windows 用户的 DPAPI 绑定此 profile、数据源和连接目标加密保存；重启 DSH 后会自动使用。',
+      credentialMemoryStatus: '密码目前仅保存在本次 Host 内存中，DSH 重启后需重新输入。',
+      credentialPendingStatus: '已开启「在本机记住密码」，但当前没有可用的已保存密码；请输入密码并保存，才会加密落盘。',
+      credentialClearPending: '保存后将同时清除本次会话密码与本机记住的密码（包括无法解密的旧密文）。',
+      credentialUnreadableStatus: '本机保存的凭据无法解密或已损坏（可能来自其他 profile/目标，或密文损坏）。列表与其他连接不受影响；请输入新密码覆盖保存，或清除并撤销本机记住。',
+      credentialStorageUnavailable: '当前平台没有可用的系统凭据加密（仅 Windows DPAPI 受支持）；密码只保留在本次 Host 会话，不写入磁盘。',
       sqlitePathPlaceholder: '例如 data/fixture.db',
       hostPlaceholder: '例如 127.0.0.1 或 ::1',
       initialDatabasePlaceholder: '留空：连接服务器后再选择活动数据库',
@@ -328,11 +423,14 @@ window.__ModuleLoader__.load({
       sslVerify: '验证证书与主机名（verify-full）',
       sslDisable: '关闭 TLS（disable）',
       sqlitePathHint: '只接受所选 DSH 工作区内的相对路径；拒绝绝对路径、.. 和越界符号链接。',
-      securityNote: '密码只发送给本机 DSH Host，不写入插件配置、不写日志、不回显；DSH 重启后需重新输入。请使用满足工作需要的最小权限数据库账号。',
+      securityNote: '密码只发送给本机 DSH Host，不写日志、不回显。勾选「在本机记住密码」后，Windows 下由当前用户的 DPAPI 加密，再与连接元数据同一次原子写入当前 profile；明文不落盘，测试连接不会保存。未勾选或平台不支持时只保留在本次 Host 内存，DSH 重启后失效。请使用满足工作需要的最小权限数据库账号。',
       sslVerifyHint: '默认严格校验服务器证书和主机名；自签名证书不会被接受。',
       sslDisableHint: '将关闭 TLS 加密，仅用于明确信任的本机或测试网络。',
       mysqlSha2Hint: '关闭 TLS 时，MySQL 8 的 caching_sha2_password 不会向未受信服务器索取 RSA 公钥；请启用 verify-full 并配置受信的 Node TLS 证书链，不要关闭证书校验或降低认证安全。',
-      credentialRebindHint: '主机、端口、用户名或 TLS 模式已改变：本次运行保存的旧密码不会用于新身份或新目标，请输入新密码（或保存时清除旧密码）。更改初始/引导数据库不会清除密码。',
+      credentialRebindHint: '主机、端口、类型、用户名或 TLS 模式已改变：旧密码（包括本机记住的密文）不会用于新身份或新目标，请输入新密码并保存；更改显示名称或初始/引导数据库不会清除密码。',
+      'error.CREDENTIAL_STORAGE_UNAVAILABLE': '当前平台没有可用的安全凭据加密；密码只能保留在本次 Host 会话，未写入磁盘。',
+      'error.CREDENTIAL_STORAGE_ERROR': '操作系统未能安全加密保存密码；连接与原有凭据均未更改。',
+      'error.CREDENTIAL_UNREADABLE': '本机记住的凭据无法解密或已损坏；请输入新密码覆盖，或清除本机记住的密码。',
       catalogIdle: '结构尚未读取。',
       executionBoundaryNote: '读写与边界：允许对配置目标执行 DML/DDL；每次只执行一条语句并自动提交。SQLite 仍禁止 ATTACH/DETACH、VACUUM INTO 与扩展加载，不得越出工作区文件。SQL 权限由数据库服务器判定。',
       testConnection: '测试连接',
@@ -649,6 +747,87 @@ window.__ModuleLoader__.load({
       tableQueryScope: 'Filter scope',
       tableExecutedSql: 'Executed SQL',
       sortColumnHint: 'Click to sort by {name}; Shift+click to append a column',
+      editToolbarLabel: 'Staged table editing actions',
+      editAddRow: 'Add row',
+      editAddRowTitle: 'Add a local draft row; nothing is written before commit',
+      editDeleteRow: 'Delete selected row',
+      editDeleteRowTitle: 'Mark the selected row for deletion, or cancel a drafted insert; undoable before commit',
+      editUndoSelected: 'Undo selected',
+      editUndoSelectedTitle: 'Undo selected cells or cancel a whole-row marker by selection type (a pending delete is restored first, keeping earlier staged edits)',
+      editUndoAll: 'Undo all',
+      editCountUpdates: 'Modified {count}',
+      editCountInserts: 'Added {count}',
+      editCountDeletes: 'Deleted {count}',
+      editCommit: 'Commit {count}',
+      editCommitting: 'Committing…',
+      editCommitTitle: 'Commit all drafts in one database transaction; any failure rolls back the batch; Ctrl+Enter inside the grid also commits',
+      editNothingToCommit: 'There are no pending local changes.',
+      editCommitSuccess: 'Transaction committed: updated {updated}, inserted {inserted}, deleted {deleted} · {ms} ms',
+      editCommitSuccessRefreshFailed: 'Transaction committed (updated {updated}, inserted {inserted}, deleted {deleted}), but refreshing table data failed afterward. Refresh and verify manually; do not submit again.',
+      editOutcomeUnknown: 'The commit request was sent but the outcome is unknown: a disconnect, process failure or timeout may have committed it or may still roll it back. Refresh and verify with an independent connection first; do not blindly resubmit.',
+      editUnknownLocked: 'The previous commit outcome is unknown, so editing and undo are locked. Refresh and verify the database independently, then choose “I verified it; continue editing”.',
+      editUnknownAcknowledge: 'I verified it; continue editing',
+      editUnknownAcknowledged: 'The unknown-outcome lock was cleared. Your draft is still here; decide whether to undo or resubmit based on your verification.',
+      editConflictDetected: 'The whole batch was rolled back: the row is missing, its key changed, or a protected column was modified by another connection (optimistic conflict). Your draft is kept.',
+      editConstraintRolledBack: 'Database constraint or input error: the entire transaction was rolled back and your draft is kept. Fix the data and retry.',
+      editRestoreDeletedUndoHint: 'The pending-delete row was restored; earlier staged cell changes on that row are still kept.',
+      editUndoApplied: 'Undid local changes in the selection.',
+      editUndoAllApplied: 'All uncommitted changes were undone.',
+      editInsertCancelled: 'Drafted insert cancelled (adding then deleting cancels out).',
+      editSubmittingLocked: 'A transaction is being committed for this table; editing, filters, sorting, paging and column settings are frozen temporarily.',
+      editMemoryOnlyNotice: 'Edit drafts live only in this page’s memory and are never written to disk; reloading/closing loses them (you are warned). Drafts are isolated by workspace+connection+database+schema+table; switching workspace, tables, pages, filters or sorting keeps them.',
+      editConnectionBlockedDrafts: 'This connection has {count} uncommitted table changes. Undo or commit them before changing its configuration or deleting it.',
+      editConnectionBlockedSubmitting: 'This connection is committing a table transaction; configuration changes, deletion and target changes are blocked for now.',
+      editViewReadOnly: 'Views, materialized views and foreign tables are read-only: you can inspect and extract data only.',
+      editNotBaseTable: 'Only real base tables support table editing.',
+      editNonTransactional: 'This storage engine cannot guarantee transactional rollback, so editing is disabled.',
+      editMetadataUnavailable: 'Complete column, primary-key or generated-column metadata is unavailable; editing is disabled.',
+      editTooWide: 'The table is too wide or its metadata was truncated, so rows cannot be identified safely; editing is disabled.',
+      editNoPrimaryKey: 'This table has no declared primary key, so only inserts and viewing are available. Update/delete are disabled; mutable row numbers or guessed unique keys are never used.',
+      editPrimaryKeyReadOnly: 'Existing primary-key columns are not directly editable in this version. Edit other columns by original key, delete rows, or insert new rows.',
+      editGeneratedColumn: 'Database-generated columns cannot be edited or assigned; the database computes them.',
+      editLossyCell: 'This cell is a preview, clipped value, or millisecond Date serialization and cannot be read back losslessly for editing, key identity or conflict checks.',
+      editHiddenPrimaryKey: 'A primary-key column is hidden from the current result. Show the complete primary key in column visibility before editing or deleting.',
+      editHiddenPrimaryKeyHint: 'Primary-key column(s) {columns} are not in the current projection, so update/delete are unavailable. Show the complete primary key to identify and protect rows safely.',
+      editShowPrimaryKeys: 'Show primary-key columns',
+      editNullPrimaryKey: 'A primary-key value is NULL; the unique row cannot be identified safely.',
+      editLossyPrimaryKey: 'A primary-key value is a lossy preview and cannot serve as a safe row identity.',
+      editInvalidPrimaryKey: 'A primary-key value cannot be represented losslessly in a supported type.',
+      editInvalidBoolean: 'Enter true or false for a boolean (use NULL / DEFAULT buttons for special values).',
+      editInvalidNumber: 'This numeric column accepts exact decimal digits only; exponents, NaN and Infinity are not accepted in the editor.',
+      editDeleteHiddenColumns: 'Deleting requires protecting the full original row. Show all non-generated columns before marking a row for deletion.',
+      editDeleteLossyCell: 'This row contains a lossy/clipped value or millisecond Date, so the complete original row cannot be protected for a safe delete.',
+      editDeleteUnsupported: 'This object or row cannot be deleted safely.',
+      editInsertUnsupported: 'This object does not support inserting rows.',
+      editUpdateUnsupported: 'This object does not support updates.',
+      editUnsupported: 'This object does not support table editing.',
+      editUnknownColumn: 'Column metadata is missing.',
+      editPendingDelete: 'This row is marked for deletion. Undo that marker before editing it.',
+      editDefaultUpdateUnsupported: 'SQLite UPDATE does not support SET col = DEFAULT. Type a literal or choose NULL / empty string instead (INSERT still supports DEFAULT).',
+      editCellInputLabel: 'Edit value of column {column}',
+      editCellEditorLabel: 'Local cell editor',
+      editingCell: 'Editing {column} (local draft only; not sent to the database)',
+      editCellKeysHint: 'Enter confirms locally · Esc cancels this input · Ctrl+Enter confirms and commits the batch',
+      editConfirmLocal: 'Confirm locally',
+      editCancelLocal: 'Cancel input',
+      editNullButton: 'NULL',
+      editEmptyButton: "'' empty",
+      editDefault: 'DEFAULT',
+      editDefaultTitle: 'Use the database default (INSERT omits the column; MySQL/PostgreSQL UPDATE uses SET col = DEFAULT)',
+      editInsertRowNumber: 'New row {n}',
+      editInsertRowPick: 'Select drafted new row {n}',
+      editInsertCellTitle: 'Column {column}: double-click / F2 edits the local draft',
+      editCellModifiedTitle: 'Column {column}: locally modified (not committed); double-click / F2 to edit again',
+      editClickToEdit: 'Click the column name or value to edit the local draft',
+      editInsertDraftTitle: 'New-row draft {n}',
+      editInsertHiddenToggle: 'New row {n} · {count} hidden fillable columns (expand/collapse)',
+      editInsertDefaultHint: 'Double-click/F2 edits visible columns directly in the grid; only hidden columns are filled here. Blank = DEFAULT; use the empty-string button for “”.',
+      extractorDraftRowNoData: 'New-row drafts are local only and are not included in extraction before commit.',
+      'error.EDIT_CONFLICT': 'A concurrent change or missing original row was detected; the whole transaction was rolled back.',
+      'error.EDIT_CONSTRAINT': 'A database constraint or type check failed; the whole transaction was rolled back.',
+      'error.EDIT_OUTCOME_UNKNOWN': 'The transaction outcome is unknown. Verify the database; do not blindly resubmit.',
+      'error.EDIT_UNSUPPORTED': 'This table cannot be edited safely with a transaction.',
+      'error.EDIT_PRIMARY_KEY_READONLY': 'Primary-key columns cannot be updated directly.',
       extractorTitle: 'Data extractor',
       extractorFormatLabel: 'Extractor format',
       extractorHeader: 'Include header',
@@ -697,9 +876,17 @@ window.__ModuleLoader__.load({
       fieldUsername: 'Username',
       fieldPassword: 'Password',
       fieldSslMode: 'TLS mode',
-      fieldClearPassword: 'Clear the password saved for this run',
+      fieldRememberCredential: 'Remember password on this computer (encrypted with Windows DPAPI)',
+      fieldClearPassword: 'Clear password (this session and remembered copy)',
       passwordStoredPlaceholder: 'Saved in this Host run; leave blank to keep it',
-      passwordNewPlaceholder: 'Database password (kept in this Host run only)',
+      passwordRememberedPlaceholder: 'Encrypted and remembered on this computer; leave blank to keep it',
+      passwordNewPlaceholder: 'Database password (encrypted on this computer only when Remember is checked)',
+      credentialRememberedStatus: 'Remembered on this computer: ciphertext is sealed with Windows DPAPI for this user and bound to this profile, data source and connection target. It is used automatically after a DSH restart.',
+      credentialMemoryStatus: 'The password is kept only in this Host session and must be re-entered after a DSH restart.',
+      credentialPendingStatus: 'Remember password on this computer is enabled, but there is no usable saved password yet. Enter a password and save to encrypt it.',
+      credentialClearPending: 'Saving will clear both the current-session password and the password remembered on this computer (including unreadable old ciphertext).',
+      credentialUnreadableStatus: 'The locally saved credential cannot be decrypted or is damaged (it may belong to another profile/target or the ciphertext is corrupt). The list and other connections still work; enter a new password to overwrite it, or clear the password and remove persistence.',
+      credentialStorageUnavailable: 'No reliable system credential encryption is available on this platform (only Windows DPAPI is supported). The password stays in this Host session only and is never written to disk.',
       sqlitePathPlaceholder: 'For example data/fixture.db',
       hostPlaceholder: 'For example 127.0.0.1 or ::1',
       initialDatabasePlaceholder: 'Leave empty: choose an active database after connecting',
@@ -710,11 +897,14 @@ window.__ModuleLoader__.load({
       sslVerify: 'Verify certificate and hostname (verify-full)',
       sslDisable: 'Disable TLS (disable)',
       sqlitePathHint: 'Only a relative path inside the selected DSH workspace is accepted; absolute paths, .. and escaping symlinks are refused.',
-      securityNote: 'Passwords are sent only to the local DSH Host, never written to plugin config or logs and never echoed; re-enter after a DSH restart. Use a least-privilege database account appropriate for the work.',
+      securityNote: 'Passwords are sent only to the local DSH Host, never logged or echoed. With Remember password checked on Windows, the password is encrypted by DPAPI for the current user and atomically written with connection metadata in this profile; plaintext is never written and testing never saves it. Otherwise, or when the platform is unsupported, it lives only in this Host session and disappears after restart. Use a least-privilege database account.',
       sslVerifyHint: 'Strict server certificate and hostname verification by default; self-signed certificates are rejected.',
       sslDisableHint: 'Disables TLS encryption; use only on an explicitly trusted local or test network.',
       mysqlSha2Hint: 'With TLS disabled, MySQL 8 caching_sha2_password refuses to request a server RSA key; enable verify-full with a trusted Node TLS certificate chain instead of disabling certificate checks or weakening authentication.',
-      credentialRebindHint: 'Host, port, username or TLS mode changed: the password saved for this run will not be sent to the new target or identity. Enter a new password (or clear the old one when saving). Changing the initial or guide database keeps the password.',
+      credentialRebindHint: 'Host, port, kind, username or TLS mode changed: the old password (including the locally remembered ciphertext) is never reused for the new target or identity. Enter and save a new password; changing the display name or initial/guide database keeps the password.',
+      'error.CREDENTIAL_STORAGE_UNAVAILABLE': 'Secure local credential encryption is unavailable on this platform. The password cannot be remembered on disk and stays only in this Host session.',
+      'error.CREDENTIAL_STORAGE_ERROR': 'The operating system could not securely encrypt the password. Nothing was saved or changed.',
+      'error.CREDENTIAL_UNREADABLE': 'The locally remembered credential could not be decrypted or is damaged. Enter a new password to overwrite it, or clear the remembered password.',
       catalogIdle: 'Structure not loaded.',
       executionBoundaryNote: 'Read/write boundary: DML/DDL is allowed on the configured target, one statement per execution with autocommit. SQLite still forbids ATTACH/DETACH, VACUUM INTO and extension loading outside the workspace file. The database server enforces SQL privileges.',
       testConnection: 'Test connection',
@@ -803,6 +993,7 @@ window.__ModuleLoader__.load({
 
     let snapshot = {
       workspaceId: readStoredWorkspace(),
+      credentialStorage: null,
       selectedByWorkspace: {},
       connectionsByWorkspace: {},
       catalogs: {},
@@ -815,6 +1006,8 @@ window.__ModuleLoader__.load({
       noticesByConn: {},
       expandedGroups: {},
       tableViews: {},
+      tableEdits: {},
+      tableRuns: {},
       bottomByConn: {},
       bottomOrder: [],
       catalogOrder: [],
@@ -966,6 +1159,7 @@ window.__ModuleLoader__.load({
       const allRows = Array.from({ length: rowCount }, (_, i) => i)
       const allCols = Array.from({ length: colCount }, (_, i) => i)
       if (!selection?.anchor || !selection?.focus || rowCount === 0 || colCount === 0) return { rowIndices: allRows, colIndices: allCols, mode: 'page' }
+      if (selection.synthetic === true || selection.anchor.row >= rowCount) return { rowIndices: [], colIndices: [], mode: 'none' }
       const clampRow = (n) => Math.max(0, Math.min(rowCount - 1, Number.isInteger(n) ? n : 0))
       const clampCol = (n) => Math.max(0, Math.min(colCount - 1, Number.isInteger(n) ? n : 0))
       const ar = clampRow(selection.anchor.row)
@@ -1417,6 +1611,8 @@ window.__ModuleLoader__.load({
 .dbw-hint.dbw-hint-warn { color: var(--dsw-alias-state-warn-primary); }
 .dbw-checkbox-row { display: flex; align-items: flex-start; gap: 6px; color: var(--dsw-alias-label-secondary); font-size: 10.5px; line-height: 1.4; }
 .dbw-checkbox-row input { flex: none; margin: 2px 0 0; accent-color: var(--dsw-alias-brand-primary); }
+.dbw-credential-status { display: block; line-height: 1.5; }
+.dbw-hint.dbw-credential-ok { color: var(--dsw-alias-state-success-primary); }
 .dbw-modal-message { margin: 0 0 8px; color: var(--dsw-alias-label-primary); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
 .dbw-modal-status { display: flex; align-items: flex-start; gap: 6px; margin-top: 10px; padding: 7px 9px; border-radius: 7px; font-size: 10.5px; line-height: 1.5; overflow-wrap: anywhere; }
 .dbw-modal-status.dbw-status-ok { border: 1px solid color-mix(in srgb, var(--dsw-alias-state-success-primary) 30%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 9%, transparent); color: var(--dsw-alias-state-success-primary); }
@@ -1470,7 +1666,7 @@ window.__ModuleLoader__.load({
 .dbw-ddl-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 9px 16px 13px; border-top: 1px solid var(--dbw-line); }
 .dbw-ddl-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .dbw-table-area, .dbw-extractor { border-bottom: 1px solid var(--dbw-line); background: var(--dbw-bg); }
-.dbw-table-area { padding: 6px 9px; display: flex; flex-direction: column; gap: 5px; }
+.dbw-table-area { padding: 6px 9px; display: flex; flex-direction: column; gap: 5px; flex: 0 1 auto; max-height: 42%; overflow: auto; }
 .dbw-table-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .dbw-table-filter-field { display: inline-flex; align-items: center; gap: 4px; min-width: 0; height: 26px; padding-left: 6px; border: 1px solid var(--dbw-line2); border-radius: 6px; background: var(--dbw-surface); }
 .dbw-table-filter-where { flex: 1 1 230px; }
@@ -1507,6 +1703,54 @@ window.__ModuleLoader__.load({
 .dbw-grid td.dbw-cell-selected { background: color-mix(in srgb, var(--dbw-brand) 15%, transparent) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dbw-brand) 55%, transparent); }
 .dbw-grid tr.dbw-row-selected td { background: color-mix(in srgb, var(--dbw-brand) 10%, transparent); }
 .dbw-extractor { padding: 5px 9px; display: flex; flex-direction: column; gap: 4px; }
+.dbw-edit-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding-top: 5px; margin-top: 1px; border-top: 1px dashed var(--dbw-line); }
+.dbw-edit-counts { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 3px; margin-left: auto; }
+.dbw-edit-count { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 999px; font-size: 9.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.dbw-edit-count-update { color: var(--dbw-warn); background: color-mix(in srgb, var(--dbw-warn) 13%, transparent); }
+.dbw-edit-count-insert { color: var(--dbw-brand); background: color-mix(in srgb, var(--dbw-brand) 12%, transparent); }
+.dbw-edit-count-delete { color: var(--dbw-error); background: color-mix(in srgb, var(--dbw-error) 12%, transparent); }
+.dbw-edit-commit { margin-left: 2px; }
+.dbw-edit-notice { padding: 5px 7px; border-radius: 5px; font-size: 10.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.dbw-edit-notice-ok { color: var(--dbw-brand); background: color-mix(in srgb, var(--dbw-brand) 8%, transparent); border: 1px solid color-mix(in srgb, var(--dbw-brand) 25%, transparent); }
+.dbw-edit-notice-error { color: var(--dbw-error); background: color-mix(in srgb, var(--dbw-error) 8%, transparent); border: 1px solid color-mix(in srgb, var(--dbw-error) 28%, transparent); }
+.dbw-edit-memory-note { font-size: 9.5px; color: var(--dbw-muted); line-height: 1.35; }
+.dbw-edit-unknown { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; padding: 6px 8px; border: 1px solid color-mix(in srgb, var(--dbw-error) 45%, var(--dbw-line2)); border-radius: 6px; background: color-mix(in srgb, var(--dbw-error) 10%, var(--dbw-bg)); color: var(--dbw-error); font-size: 10.5px; line-height: 1.45; }
+.dbw-edit-unknown > span { flex: 1 1 220px; }
+.dbw-edit-insert-only { font-size: 10px; color: var(--dbw-muted); padding: 2px 0; }
+.dbw-cell-edit-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 5px 7px; border: 1px solid color-mix(in srgb, var(--dbw-brand) 40%, var(--dbw-line2)); border-radius: 6px; background: color-mix(in srgb, var(--dbw-brand) 6%, var(--dbw-surface)); }
+.dbw-cell-edit-title { font-size: 10.5px; font-weight: 650; color: var(--dbw-text); }
+.dbw-cell-edit-bar .dbw-hint { font-size: 9.5px; margin-right: auto; }
+.dbw-cell-editor-input { box-sizing: border-box; width: 100%; min-width: 60px; height: 24px; padding: 0 5px; border: 1px solid color-mix(in srgb, var(--dbw-brand) 65%, var(--dbw-line2)); border-radius: 3px; outline: none; background: var(--dbw-surface); color: var(--dbw-text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; }
+.dbw-cell-editor-input:focus { box-shadow: 0 0 0 2px color-mix(in srgb, var(--dbw-brand) 18%, transparent); }
+.dbw-insert-editor { padding: 4px 7px; border: 1px solid color-mix(in srgb, var(--dbw-brand) 35%, var(--dbw-line2)); border-radius: 6px; background: color-mix(in srgb, var(--dbw-brand) 4%, var(--dbw-surface)); }
+.dbw-insert-editor-head { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 9px; font-size: 10px; }
+.dbw-insert-hidden-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 2px 5px; border: 0; border-radius: 4px; background: transparent; color: var(--dbw-brand); font: inherit; font-size: 10px; font-weight: 650; cursor: pointer; }
+.dbw-insert-hidden-toggle:hover { background: color-mix(in srgb, var(--dbw-brand) 10%, transparent); }
+.dbw-insert-editor-head .dbw-hint { font-size: 9.5px; }
+.dbw-insert-columns { display: grid; grid-template-columns: repeat(auto-fill, minmax(238px, 1fr)); gap: 1px 8px; max-height: 96px; overflow: auto; padding-right: 3px; margin-top: 4px; border-top: 1px solid color-mix(in srgb, var(--dbw-brand) 14%, transparent); }
+.dbw-insert-column-row { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 2px 0; border-bottom: 1px solid color-mix(in srgb, var(--dbw-line) 65%, transparent); }
+.dbw-insert-column-name { display: inline-flex; align-items: center; gap: 3px; flex: 0 1 auto; min-width: 0; max-width: 52%; padding: 2px 3px; border: 0; border-radius: 4px; background: transparent; color: var(--dbw-text); font: inherit; font-size: 10px; cursor: pointer; }
+.dbw-insert-column-name:hover:not(:disabled) { background: color-mix(in srgb, var(--dbw-brand) 9%, transparent); }
+.dbw-insert-column-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.dbw-insert-badge { flex: none; display: inline-flex; align-items: center; padding: 0 3px; height: 14px; border-radius: 3px; background: color-mix(in srgb, var(--dbw-muted) 14%, transparent); color: var(--dbw-muted); font-size: 8px; font-weight: 650; }
+.dbw-insert-pk { color: var(--dbw-warn); background: color-mix(in srgb, var(--dbw-warn) 13%, transparent); }
+.dbw-insert-type { flex: none; color: var(--dbw-muted); font-size: 8.5px; max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dbw-insert-value { display: flex; align-items: center; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.dbw-insert-value-display { flex: 1 1 auto; min-width: 28px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 4px; border-radius: 3px; color: var(--dbw-text); font-size: 10px; cursor: pointer; }
+.dbw-insert-input { flex: 1 1 70px; min-width: 48px; height: 22px; font-size: 10px; }
+.dbw-insert-special { flex: none; height: 20px; padding: 0 4px; border: 1px solid var(--dbw-line2); border-radius: 4px; background: var(--dbw-surface); color: var(--dbw-muted); font: inherit; font-size: 8.5px; cursor: pointer; }
+.dbw-insert-special:hover:not(:disabled) { color: var(--dbw-brand); border-color: color-mix(in srgb, var(--dbw-brand) 45%, var(--dbw-line2)); }
+.dbw-insert-special:disabled { opacity: .45; cursor: default; }
+.dbw-default-pill { display: inline-flex; align-items: center; padding: 0 4px; border: 1px dashed color-mix(in srgb, var(--dbw-muted) 60%, transparent); border-radius: 4px; color: var(--dbw-muted); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 8.5px; font-style: italic; letter-spacing: .02em; white-space: nowrap; }
+.dbw-wire-value { white-space: pre-wrap; overflow-wrap: anywhere; }
+.dbw-cell-modified { background: color-mix(in srgb, var(--dbw-warn) 15%, transparent) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dbw-warn) 42%, transparent); }
+.dbw-cell-staged-delete { text-decoration: line-through; opacity: .72; background: color-mix(in srgb, var(--dbw-error) 10%, transparent) !important; }
+.dbw-row-staged-delete td { background: color-mix(in srgb, var(--dbw-error) 6%, transparent); }
+.dbw-row-staged-insert td { background: color-mix(in srgb, var(--dbw-brand) 5%, transparent); }
+.dbw-row-staged-insert td.dbw-rownum .dbw-row-pick { color: var(--dbw-brand); font-weight: 750; }
+.dbw-cell-staged-default { color: var(--dbw-muted); }
+.dbw-cell-generated, .dbw-generated-cell { color: var(--dbw-muted); font-style: italic; }
+.dbw-grid td[data-dbw-editable="true"] { cursor: cell; }
 .dbw-extractor-bar { display: flex; align-items: center; gap: 5px; }
 .dbw-extractor-panel { padding: 8px; margin-top: 2px; border: 1px solid var(--dbw-line2); border-radius: 7px; background: var(--dbw-surface); display: flex; flex-direction: column; gap: 7px; }
 .dbw-extractor-grid { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 12px; }
@@ -1794,13 +2038,18 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function ConnectionDialog({ t, mode, connection, workspaceId, onClose, onSaved }) {
+    function ConnectionDialog({ t, mode, connection, workspaceId, credentialStorage = 'unavailable', onClose, onSaved }) {
       const editing = mode === 'edit' && Boolean(connection)
+      const canRemember = credentialStorage === 'windows-dpapi'
       const formId = useId()
       const nameRef = useRef(null)
       const [form, setForm] = useState(() => draftFromConnection(editing ? connection : null))
       const [password, setPassword] = useState('')
       const [clearPassword, setClearPassword] = useState(false)
+      const [remember, setRemember] = useState(() => {
+        if (editing) return connection?.kind !== 'sqlite' && Boolean(connection?.rememberCredential || connection?.remembered || connection?.credentialUnreadable)
+        return false
+      })
       const [pending, setPending] = useState(null)
       const [status, setStatus] = useState(null)
       const busy = pending !== null
@@ -1826,6 +2075,7 @@ window.__ModuleLoader__.load({
         if (field === 'kind') {
           setPassword('')
           setClearPassword(false)
+          setRemember(!editing && value !== 'sqlite' && canRemember)
         }
       }
 
@@ -1858,10 +2108,11 @@ window.__ModuleLoader__.load({
           username,
           sslMode: form.sslMode,
         }
-        let credentials
-        if (password !== '') credentials = { password }
-        else if (editing && clearPassword) credentials = { clearPassword: true }
-        return { connection: connectionPayload, ...(credentials ? { credentials } : {}) }
+        const credentials = {}
+        if (password !== '') credentials.password = password
+        else if (editing && clearPassword) credentials.clearPassword = true
+        if (canRemember && form.kind !== 'sqlite') credentials.remember = clearPassword ? false : remember
+        return { connection: connectionPayload, ...(Object.keys(credentials).length > 0 ? { credentials } : {}) }
       }
 
       async function execute(kind) {
@@ -1913,7 +2164,12 @@ window.__ModuleLoader__.load({
           && connection.sslMode === form.sslMode
       })()
       const storedPassword = editing && connection.kind !== 'sqlite' && Boolean(connection.hasPassword) && sameCredentialScope
-      const rebindWarning = editing && connection.kind !== 'sqlite' && Boolean(connection.hasPassword) && !sameCredentialScope
+      const rememberedStored = editing && connection.kind !== 'sqlite' && Boolean(connection.remembered)
+      const rememberedPreference = editing && connection.kind !== 'sqlite' && Boolean(connection.rememberCredential)
+      const rememberedUnreadable = editing && connection.kind !== 'sqlite' && Boolean(connection.credentialUnreadable)
+      const rememberedUsable = rememberedStored && sameCredentialScope
+      const hasExistingPasswordState = storedPassword || rememberedStored || rememberedPreference || rememberedUnreadable
+      const rebindWarning = editing && connection.kind !== 'sqlite' && hasExistingPasswordState && !sameCredentialScope
       const rows = []
       rows.push(h('label', { key: 'name', className: 'dbw-field', htmlFor: fieldId('name') },
         h('span', { className: 'dbw-label' }, t('fieldName')),
@@ -1986,25 +2242,41 @@ window.__ModuleLoader__.load({
           h('option', { value: 'disable' }, t('sslDisable'))),
           h('span', { className: 'dbw-hint' + (form.sslMode === 'disable' ? ' dbw-hint-warn' : '') },
             t(form.sslMode === 'disable' ? 'sslDisableHint' : 'sslVerifyHint'))))
-        rows.push(h('div', { key: 'password', className: 'dbw-field dbw-field-full' },
-          h('label', { className: 'dbw-label', htmlFor: fieldId('password') }, t('fieldPassword')),
+      rows.push(h('div', { key: 'password', className: 'dbw-field dbw-field-full' },
+        h('label', { className: 'dbw-label', htmlFor: fieldId('password') }, t('fieldPassword')),
+        h('input', {
+          id: fieldId('password'), className: 'dbw-input', type: 'password', maxLength: 2048,
+          'aria-label': t('fieldPassword'),
+          value: password, disabled: busy, autoComplete: 'new-password',
+          placeholder: rememberedUsable ? t('passwordRememberedPlaceholder') : storedPassword ? t('passwordStoredPlaceholder') : t('passwordNewPlaceholder'),
+          onChange: (event) => {
+            setStatus(null)
+            const nextPassword = event.target.value
+            if (nextPassword !== '') setClearPassword(false)
+            setPassword(nextPassword)
+          },
+        }),
+        h('label', { className: 'dbw-checkbox-row dbw-credential-remember' },
           h('input', {
-            id: fieldId('password'), className: 'dbw-input', type: 'password', maxLength: 2048,
-            'aria-label': t('fieldPassword'),
-            value: password, disabled: busy, autoComplete: 'new-password',
-            placeholder: storedPassword ? t('passwordStoredPlaceholder') : t('passwordNewPlaceholder'),
-            onChange: (event) => {
-              setStatus(null)
-              setPassword(event.target.value)
-            },
+            type: 'checkbox', checked: remember && !clearPassword, disabled: busy || !canRemember || clearPassword,
+            'data-dbw-remember-credential': 'true',
+            onChange: (event) => { setStatus(null); setRemember(event.target.checked) },
           }),
-          storedPassword ? h('label', { className: 'dbw-checkbox-row' },
-            h('input', {
-              type: 'checkbox', checked: clearPassword && password === '', disabled: busy || password !== '',
-              onChange: (event) => { setStatus(null); setClearPassword(event.target.checked) },
-            }),
-            h('span', null, t('fieldClearPassword'))) : null,
-          rebindWarning ? h('span', { className: 'dbw-hint dbw-hint-warn' }, t('credentialRebindHint')) : null))
+          h('span', null, t('fieldRememberCredential'))),
+        hasExistingPasswordState ? h('label', { className: 'dbw-checkbox-row dbw-credential-clear' },
+          h('input', {
+            type: 'checkbox', checked: clearPassword && password === '', disabled: busy || password !== '',
+            'data-dbw-clear-credential': 'true',
+            onChange: (event) => { setStatus(null); setClearPassword(event.target.checked) },
+          }),
+          h('span', null, t('fieldClearPassword'))) : null,
+        clearPassword && password === '' ? h('span', { className: 'dbw-hint dbw-hint-warn dbw-credential-status', 'data-dbw-credential-status': 'clear' }, t('credentialClearPending')) : null,
+        !canRemember ? h('span', { className: 'dbw-hint dbw-hint-warn dbw-credential-status', 'data-dbw-credential-status': 'unavailable' }, t('credentialStorageUnavailable')) : null,
+        canRemember && !clearPassword && rememberedUnreadable ? h('span', { className: 'dbw-hint dbw-hint-warn dbw-credential-status', 'data-dbw-credential-status': 'unreadable' }, t('credentialUnreadableStatus')) : null,
+        canRemember && !clearPassword && !rememberedUnreadable && rememberedUsable && !rebindWarning ? h('span', { className: 'dbw-hint dbw-credential-status dbw-credential-ok', 'data-dbw-credential-status': 'remembered' }, t('credentialRememberedStatus')) : null,
+        canRemember && !clearPassword && !rememberedUnreadable && rememberedPreference && !rememberedUsable && !rebindWarning ? h('span', { className: 'dbw-hint dbw-hint-warn dbw-credential-status', 'data-dbw-credential-status': 'pending' }, t('credentialPendingStatus')) : null,
+        canRemember && !clearPassword && storedPassword ? h('span', { className: 'dbw-hint dbw-credential-status', 'data-dbw-credential-status': rememberedUsable ? 'remembered-session' : 'session' }, t('credentialMemoryStatus')) : null,
+        rebindWarning ? h('span', { className: 'dbw-hint dbw-hint-warn dbw-credential-status', 'data-dbw-credential-status': 'rebound' }, t('credentialRebindHint')) : null))
         if (form.kind === 'mysql' && form.sslMode === 'disable') {
           rows.push(h('p', { key: 'sha2', className: 'dbw-hint dbw-hint-warn dbw-field-full' }, t('mysqlSha2Hint')))
         }
@@ -2075,7 +2347,7 @@ window.__ModuleLoader__.load({
 
     // ---- Result grid and pane ------------------------------------------------
 
-    function ResultGrid({ t, result, selection = null, onSelectCell, onSelectRow, onSortColumn, sortDirectionFor, onCopySelected }) {
+    function ResultGrid({ t, result, selection = null, onSelectCell, onSelectRow, onSortColumn, sortDirectionFor, onCopySelected, editView = null }) {
       const grid = limitGridRows(result)
       const draggingRef = useRef(false)
       useEffect(() => {
@@ -2111,52 +2383,117 @@ window.__ModuleLoader__.load({
             onClick: (event) => onSortColumn(column.name, event.shiftKey),
           }, h('span', null, column.name), direction ? h('span', { className: 'dbw-sort-arrow', 'aria-hidden': 'true' }, direction === 'ASC' ? '▲' : '▼') : null) : column.name)
         }))) : null
-      const bodyRows = grid.rows.map((row, rowIndex) => h('tr', { key: rowIndex, className: selection && selection.mode === 'row' && selection.anchor.row === rowIndex ? 'dbw-row-selected' : undefined },
-        h('td', { className: 'dbw-rownum' }, h('button', {
-          type: 'button', className: 'dbw-row-pick', title: t('selectRow', { row: rowIndex + 1 }),
-          'aria-label': t('selectRow', { row: rowIndex + 1 }), 'aria-pressed': Boolean(selection && selection.mode === 'row' && selection.anchor.row === rowIndex),
-          onClick: (event) => onSelectRow?.(rowIndex, { shift: event.shiftKey }),
-        }, String(result.offset !== undefined ? result.offset + rowIndex + 1 : rowIndex + 1))),
-        row.map((value, columnIndex) => {
-          const selected = isSelected(rowIndex, columnIndex)
-          const pointer = {
-            className: (value === null || value === undefined ? 'dbw-cell-null' : value === '' ? undefined : typeof value === 'number' ? 'dbw-cell-number' : typeof value === 'boolean' ? 'dbw-cell-boolean' : undefined)
-              ? [(value === null || value === undefined ? 'dbw-cell-null' : value === '' ? '' : typeof value === 'number' ? 'dbw-cell-number' : 'dbw-cell-boolean'), selected ? 'dbw-cell-selected' : ''].filter(Boolean).join(' ')
-              : selected ? 'dbw-cell-selected' : undefined,
-            'data-dbw-row': rowIndex, 'data-dbw-col': columnIndex, 'aria-selected': selected,
-            onMouseDown: (event) => {
-              if (event.button !== 0) return
-              draggingRef.current = true
-              onSelectCell?.(rowIndex, columnIndex, { shift: event.shiftKey, extend: false })
-            },
-            onMouseEnter: (event) => {
-              if (draggingRef.current && event.buttons === 1) onSelectCell?.(rowIndex, columnIndex, { extend: true })
-            },
-          }
-          if (value === null || value === undefined) {
-            return h('td', { key: columnIndex, ...pointer, title: t('nullValue') },
-              h('span', { className: 'dbw-null-pill' }, t('nullValue')))
-          }
-          if (value === '') {
-            return h('td', { key: columnIndex, ...pointer, title: t('emptyString') },
-              h('span', { className: 'dbw-empty-cell', 'aria-label': t('emptyString') }, '""'))
-          }
-          return h('td', { key: columnIndex, ...pointer, title: cellTitle(value) }, cellText(value))
-        })))
+      const syntheticCount = editView?.syntheticCount || 0
+      const renderGridRow = (rowIndex, row, syntheticRow = null) => {
+        const extraRowClass = editView?.rowClass?.(rowIndex) || ''
+        const selectedRow = Boolean(selection && selection.mode === 'row' && selection.anchor.row === rowIndex)
+        const rowClass = [selectedRow ? 'dbw-row-selected' : '', extraRowClass].filter(Boolean).join(' ') || undefined
+        const rowPickLabel = syntheticRow !== null ? t('editInsertRowNumber', { n: syntheticRow + 1 }) : t('selectRow', { row: rowIndex + 1 })
+        return h('tr', { key: syntheticRow !== null ? 'insert-' + syntheticRow : 'row-' + rowIndex, className: rowClass, 'data-dbw-row-kind': syntheticRow !== null ? 'insert' : undefined },
+          h('td', { className: 'dbw-rownum' }, h('button', {
+            type: 'button', className: 'dbw-row-pick', title: editView?.rowPickTitle?.(rowIndex) || rowPickLabel,
+            'aria-label': rowPickLabel, 'aria-pressed': selectedRow,
+            onClick: (event) => onSelectRow?.(rowIndex, { shift: event.shiftKey }),
+          }, editView?.rowNumberLabel?.(rowIndex) ?? (syntheticRow !== null ? '+' : String(result.offset !== undefined ? result.offset + rowIndex + 1 : rowIndex + 1)))),
+          result.columns.map((column, columnIndex) => {
+            const selected = isSelected(rowIndex, columnIndex)
+            const custom = editView?.cellFor?.(rowIndex, columnIndex) || null
+            const value = row ? row[columnIndex] : undefined
+            const classes = []
+            if (custom?.className) classes.push(custom.className)
+            else if (!row) classes.push('dbw-cell-staged-insert')
+            else if (value === null || value === undefined) classes.push('dbw-cell-null')
+            else if (value === '') classes.push('')
+            else if (typeof value === 'number') classes.push('dbw-cell-number')
+            else if (typeof value === 'boolean') classes.push('dbw-cell-boolean')
+            if (selected) classes.push('dbw-cell-selected')
+            const pointer = {
+              className: classes.filter(Boolean).join(' ') || undefined,
+              'data-dbw-row': rowIndex, 'data-dbw-col': columnIndex, 'aria-selected': selected,
+              'data-dbw-cell-state': custom?.state || undefined,
+              'data-dbw-editable': custom?.editable ? 'true' : undefined,
+              title: custom?.title || (row && (value === null || value === undefined) ? t('nullValue') : row && value === '' ? t('emptyString') : row ? cellTitle(value) : undefined),
+              onMouseDown: (event) => {
+                if (event.button !== 0) return
+                if (event.target && event.target.closest && event.target.closest('input,textarea,select')) return
+                draggingRef.current = true
+                onSelectCell?.(rowIndex, columnIndex, { shift: event.shiftKey, extend: false })
+              },
+              onMouseEnter: (event) => {
+                if (draggingRef.current && event.buttons === 1) onSelectCell?.(rowIndex, columnIndex, { extend: true })
+              },
+              onDoubleClick: (event) => {
+                if (event.target && event.target.closest && event.target.closest('input,textarea,select')) return
+                editView?.onActivate?.(rowIndex, columnIndex)
+              },
+              onKeyDown: custom?.editor ? (event) => {
+                event.stopPropagation()
+                if (event.key === 'Enter' && !event.shiftKey && !event.altKey) {
+                  event.preventDefault()
+                  if (event.ctrlKey || event.metaKey) editView?.onEditorConfirmAndCommit?.()
+                  else editView?.onEditorConfirm?.()
+                } else if (event.key === 'Escape') {
+                  event.preventDefault()
+                  editView?.onEditorCancel?.()
+                } else if (event.key === 'Tab') {
+                  event.preventDefault()
+                  editView?.onEditorConfirm?.()
+                }
+              } : undefined,
+            }
+            if (custom?.editor) {
+              return h('td', { key: columnIndex, ...pointer }, h('input', {
+                type: 'text', className: 'dbw-cell-editor-input', value: custom.editor.text,
+                'aria-label': t('editCellInputLabel', { column: column.name }),
+                autoFocus: true, spellCheck: false, autoComplete: 'off',
+                onMouseDown: (event) => event.stopPropagation(),
+                onChange: (event) => editView?.onEditorChange?.(event.target.value),
+              }))
+            }
+            if (custom?.content !== undefined) return h('td', { key: columnIndex, ...pointer }, custom.content)
+            if (row && (value === null || value === undefined)) {
+              return h('td', { key: columnIndex, ...pointer },
+                h('span', { className: 'dbw-null-pill' }, t('nullValue')))
+            }
+            if (row && value === '') {
+              return h('td', { key: columnIndex, ...pointer },
+                h('span', { className: 'dbw-empty-cell', 'aria-label': t('emptyString') }, '""'))
+            }
+            return h('td', { key: columnIndex, ...pointer }, row ? cellText(value) : null)
+          }))
+      }
+      const bodyRows = grid.rows.map((row, rowIndex) => renderGridRow(rowIndex, row))
+      for (let synthetic = 0; synthetic < syntheticCount; synthetic++) {
+        const rowIndex = (editView?.actualRowCount ?? grid.rows.length) + synthetic
+        bodyRows.push(renderGridRow(rowIndex, null, synthetic))
+      }
       const emptyText = result.source === 'table' ? t('resultEmptyTable') : t('resultNoRows')
       const content = hasColumns
         ? h(Fragment, null,
           h('div', {
             className: 'dbw-grid-wrap', tabIndex: 0, 'data-dbw-grid-wrap': 'true',
             onKeyDown: (event) => {
+              const target = event.target
+              const inTextControl = Boolean(target && target.closest && target.closest('input,textarea,select,[contenteditable="true"]'))
+              if (inTextControl) return
               if ((event.ctrlKey || event.metaKey) && !event.altKey && String(event.key).toLowerCase() === 'c' && selection && typeof onCopySelected === 'function') {
                 event.preventDefault()
                 onCopySelected()
+                return
+              }
+              if (event.key === 'F2' && !event.ctrlKey && !event.metaKey && !event.altKey && editView?.onActivate && selection?.anchor) {
+                event.preventDefault()
+                editView.onActivate(selection.anchor.row, selection.anchor.col)
+                return
+              }
+              if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && editView?.onCommitShortcut) {
+                event.preventDefault()
+                editView.onCommitShortcut()
               }
             },
           },
-            h('table', { className: 'dbw-grid', 'aria-label': t('gridLabel') }, header, grid.rows.length > 0 ? h('tbody', null, bodyRows) : null)),
-          grid.rows.length === 0 ? h('div', { className: 'dbw-grid-foot' }, emptyText) : null)
+            h('table', { className: 'dbw-grid', 'aria-label': t('gridLabel') }, header, bodyRows.length > 0 ? h('tbody', null, bodyRows) : null)),
+          grid.rows.length === 0 && syntheticCount === 0 ? h('div', { className: 'dbw-grid-foot' }, emptyText) : null)
         : h('div', { className: 'dbw-empty-result' },
           h('span', { className: 'dbw-empty-art' }, h(WorkbenchGlyph, { size: 44 })),
           h('strong', null, emptyText))
@@ -2165,7 +2502,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dbw-result-body', 'aria-busy': 'false' }, content))
     }
 
-    function ResultPane({ t, bottom, connection, copyState, onRetryTable, onPrevPage, onNextPage, onCopy, onExport, resultToolbar, gridSelection, onSelectCell, onSelectRow, onSortColumn, sortDirectionFor, onCopySelected }) {
+    function ResultPane({ t, bottom, connection, copyState, onRetryTable, onPrevPage, onNextPage, onCopy, onExport, resultToolbar, gridSelection, onSelectCell, onSelectRow, onSortColumn, sortDirectionFor, onCopySelected, editView, tableLocked = false }) {
       const status = bottom?.status || null
       const source = bottom?.source || 'query'
       const result = bottom?.result || null
@@ -2204,12 +2541,12 @@ window.__ModuleLoader__.load({
           : t('pagerRangeEmpty', { offset: offset + 1 })
         actions.push(h('div', { key: 'pager', className: 'dbw-pager' },
           h('button', {
-            type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', disabled: offset <= 0 || status === 'loading',
+            type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', disabled: offset <= 0 || status === 'loading' || tableLocked,
             onClick: onPrevPage,
           }, t('pagerPrev')),
           h('span', { className: 'dbw-pager-info' }, range),
           h('button', {
-            type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', disabled: !result.hasMore || result.rowCount <= 0 || status === 'loading',
+            type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', disabled: !result.hasMore || result.rowCount <= 0 || status === 'loading' || tableLocked,
             onClick: onNextPage,
           }, t('pagerNext'))))
       }
@@ -2251,7 +2588,7 @@ window.__ModuleLoader__.load({
               ? h('div', { className: 'dbw-hint' }, t('resultResultSets', { count: result.resultSetCount }))
               : null,
             h('div', { className: 'dbw-hint' }, t('writeSuccessHint')))
-          : h(ResultGrid, { t, result, selection: gridSelection, onSelectCell, onSelectRow, onSortColumn, sortDirectionFor, onCopySelected })
+          : h(ResultGrid, { t, result, selection: gridSelection, onSelectCell, onSelectRow, onSortColumn, sortDirectionFor, onCopySelected, editView })
       } else {
         body = h('div', { className: 'dbw-empty-result' },
           h('span', { className: 'dbw-empty-art' }, h(WorkbenchGlyph, { size: 46 })),
@@ -2642,6 +2979,7 @@ window.__ModuleLoader__.load({
           patch((current) => ({
             connectionsByWorkspace: { ...current.connectionsByWorkspace, [wsId]: entry },
             selectedByWorkspace: { ...current.selectedByWorkspace, [wsId]: valid },
+            credentialStorage: typeof data?.credentialStorage === 'string' ? data.credentialStorage : current.credentialStorage,
           }))
           if (valid) {
             const connection = items.find((item) => item.id === valid)
@@ -2699,6 +3037,14 @@ window.__ModuleLoader__.load({
         if (!isConnectionMetaKey(cacheKey, connId)) metadata[cacheKey] = value
       }
       const expandedKeys = new Set([...latest.expandedKeys].filter((key) => !String(key).startsWith(connId + '\u0000')))
+      const tableEdits = latest.tableEdits || {}
+      if (dropDraft) {
+        const remainingEdits = {}
+        for (const [key, value] of Object.entries(tableEdits)) {
+          if (key.split('\u0000')[1] !== connId) remainingEdits[key] = value
+        }
+        patch({ tableEdits: remainingEdits })
+      }
       patch({
         catalogs,
         catalogOrder: (latest.catalogOrder || []).filter((id) => id !== connId),
@@ -3259,6 +3605,30 @@ window.__ModuleLoader__.load({
       return [connId || '', database || '', schema || '', table || ''].join('\u0000')
     }
 
+    function tableEditKeyFor(workspaceId, connId, database, schema, table) {
+      return [workspaceId || '', connId || '', database || '', schema || '', table || ''].join('\u0000')
+    }
+
+    const EDIT_REASON_KEYS = Object.freeze({
+      EDIT_VIEW_READ_ONLY: 'editViewReadOnly',
+      EDIT_NOT_BASE_TABLE: 'editNotBaseTable',
+      EDIT_NON_TRANSACTIONAL: 'editNonTransactional',
+      EDIT_METADATA_UNAVAILABLE: 'editMetadataUnavailable',
+      EDIT_METADATA_TRUNCATED: 'editTooWide',
+      EDIT_TOO_WIDE: 'editTooWide',
+      EDIT_NO_PRIMARY_KEY: 'editNoPrimaryKey',
+      EDIT_UNSUPPORTED: 'editUnsupported',
+    })
+
+    function editStatsForConnection(snapshot, workspaceId, connId) {
+      const prefix = [workspaceId || '', connId || ''].join('\u0000') + '\u0000'
+      let pending = 0
+      let running = 0
+      for (const [key, edit] of Object.entries(snapshot?.tableEdits || {})) if (key.startsWith(prefix)) pending += pendingSummary(edit).pending
+      for (const key of Object.keys(snapshot?.tableRuns || {})) if (key.startsWith(prefix)) running++
+      return { pending, running }
+    }
+
     function emptyTableView() {
       return { where: '', orderBy: '', hiddenColumns: [], columnSearch: '', includeGenerated: true }
     }
@@ -3362,6 +3732,9 @@ window.__ModuleLoader__.load({
       const [extractorHeader, setExtractorHeader] = useState(true)
       const [extractorState, setExtractorState] = useState(null)
       const [transferDialog, setTransferDialog] = useState(null)
+      const [cellEditor, setCellEditor] = useState(null)
+      const [editNotice, setEditNotice] = useState(null)
+      const [insertHiddenOpen, setInsertHiddenOpen] = useState(false)
       const tableFilterListId = useId()
       const editorRef = useRef(null)
       const editorHostRef = useRef(null)
@@ -3369,6 +3742,7 @@ window.__ModuleLoader__.load({
       const ddlSeqRef = useRef(0)
       const gridResultSeqRef = useRef(0)
       const transferAbortRef = useRef(null)
+      const insertSeqRef = useRef(0)
       const pendingFileContextRef = useRef(null)
 
       const workspaceId = state.workspaceId
@@ -3384,6 +3758,13 @@ window.__ModuleLoader__.load({
       const activeTableView = activeTableViewKey ? { ...emptyTableView(), ...(state.tableViews?.[activeTableViewKey] || {}) } : emptyTableView()
       const activeTableColumns = activeTable ? tableColumnsFor(activeConnection, activeTable.database, activeTable.schema, activeTable.table) : []
       const activeTableIsView = ['view', 'materialized_view', 'foreign_table'].includes(activeTable?.tableType)
+      const activeEditKey = activeTable && workspaceId ? tableEditKeyFor(workspaceId, selectedId, activeTable.database, activeTable.schema, activeTable.table) : null
+      const activeTableEdit = activeEditKey ? state.tableEdits?.[activeEditKey] || emptyTableEdit() : emptyTableEdit()
+      const tableCommitRunning = Boolean(activeEditKey && state.tableRuns?.[activeEditKey])
+      const editMeta = activeBottom?.source === 'table' && activeBottom?.status === 'success' ? activeBottom.result?.edit || null : null
+      const editColumns = Array.isArray(editMeta?.columns) ? editMeta.columns : []
+      const editKind = activeConnection?.kind || 'mysql'
+      const totalEditPending = totalPendingWorkspace(state.tableEdits)
       const activeCatalog = selectedId ? state.catalogs[selectedId] || null : null
       const storedConsoles = activeConnection ? (state.consolesByConn || {})[selectedId] || null : null
       const consoleTabs = activeConnection
@@ -3426,13 +3807,24 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         setGridSelection(null)
         setExtractorState(null)
+        setCellEditor(null)
       }, [gridResultKey])
       useEffect(() => {
         setColumnsManagerOpen(false)
         setExtractorOpen(false)
         setExtractorState(null)
+        setEditNotice(null)
+        setCellEditor(null)
+        setInsertHiddenOpen(false)
       }, [objectContextKey])
       useEffect(() => () => { try { transferAbortRef.current?.abort() } catch {} }, [])
+      const hasInMemoryEdits = totalEditPending > 0
+      useEffect(() => {
+        if (!hasInMemoryEdits) return undefined
+        const warn = (event) => { event.preventDefault(); event.returnValue = ''; return '' }
+        window.addEventListener('beforeunload', warn)
+        return () => window.removeEventListener('beforeunload', warn)
+      }, [hasInMemoryEdits])
 
       useEffect(() => {
         const current = getSnapshot().workspaceId
@@ -3669,6 +4061,7 @@ window.__ModuleLoader__.load({
       }
 
       function moveTablePage(direction) {
+        if (tableCommitRunning) return
         const latest = getSnapshot()
         const wsId = latest.workspaceId
         const connId = wsId ? latest.selectedByWorkspace[wsId] || null : null
@@ -3705,6 +4098,7 @@ window.__ModuleLoader__.load({
       }
 
       function applyTableView(viewValue, { offset = 0, limit = null, trail = [] } = {}) {
+        if (tableCommitRunning) return
         const latest = getSnapshot()
         const wsId = latest.workspaceId
         const connId = wsId ? latest.selectedByWorkspace[wsId] || null : null
@@ -3893,18 +4287,393 @@ window.__ModuleLoader__.load({
 
       function selectGridCell(row, col, options = {}) {
         setExtractorState(null)
+        setCellEditor(null)
+        const actualRows = activeBottom?.result?.rows?.length || 0
+        const synthetic = row >= actualRows
         setGridSelection((previous) => {
           const extend = Boolean(options.shift || options.extend)
-          if (extend && previous && previous.anchor) {
+          if (extend && previous && previous.anchor && !synthetic && !previous.synthetic) {
             return { ...previous, mode: 'rect', focus: { row, col } }
           }
-          return { mode: 'cell', anchor: { row, col }, focus: { row, col } }
+          return { mode: 'cell', anchor: { row, col }, focus: { row, col }, ...(synthetic ? { synthetic: true } : {}) }
         })
       }
 
       function selectGridRow(row) {
         setExtractorState(null)
-        setGridSelection({ mode: 'row', anchor: { row, col: 0 }, focus: { row, col: Math.max(0, (activeBottom?.result?.columns?.length || 1) - 1) } })
+        setCellEditor(null)
+        const synthetic = row >= (activeBottom?.result?.rows?.length || 0)
+        setGridSelection({ mode: 'row', anchor: { row, col: 0 }, focus: { row, col: Math.max(0, (activeBottom?.result?.columns?.length || 1) - 1) }, ...(synthetic ? { synthetic: true } : {}) })
+      }
+
+      function editKeyFor(wsId, connId, meta) {
+        return tableEditKeyFor(wsId, connId, meta?.database || null, meta?.schema || '', meta?.table || '')
+      }
+
+      function storeTableEdit(key, nextEdit) {
+        patch((current) => ({ tableEdits: { ...(current.tableEdits || {}), [key]: nextEdit } }))
+      }
+
+      function editorIntentFor(wire) {
+        if (!wire) return null
+        if (wire.kind === 'null') return 'null'
+        if (wire.kind === 'default') return 'default'
+        if (wire.kind === 'text' && wire.value === '') return 'empty'
+        return null
+      }
+
+      function editReasonText(reasonKey, fallback = 'editUnsupported') {
+        const key = reasonKey || fallback
+        const mapped = EDIT_REASON_KEYS[key] || key
+        return zh[mapped] || en[mapped] ? t(mapped) : t(fallback)
+      }
+
+      function editLockedNotice() {
+        if (tableCommitRunning) return t('editSubmittingLocked')
+        if (activeTableEdit.unknown) return t('editUnknownLocked')
+        return null
+      }
+
+      function guardConnectionMutation(connId) {
+        if (!connId) return false
+        const latest = getSnapshot()
+        const stats = editStatsForConnection(latest, latest.workspaceId, connId)
+        let message = null
+        if (stats.running > 0) message = t('editConnectionBlockedSubmitting')
+        else if (stats.pending > 0) message = t('editConnectionBlockedDrafts', { count: stats.pending })
+        if (!message) return false
+        patch((current) => ({ noticesByConn: { ...(current.noticesByConn || {}), [connId]: { kind: 'warn', text: message } } }))
+        return true
+      }
+
+      function requestEditConnection(connection) {
+        if (!connection || guardConnectionMutation(connection.id)) return
+        setDialog({ mode: 'edit', connection })
+      }
+
+      function requestDeleteConnection(connection) {
+        if (!connection || guardConnectionMutation(connection.id)) return
+        setDeleteTarget(connection)
+      }
+
+      function beginCellEdit(rowIndex, colIndex) {
+        const locked = editLockedNotice()
+        if (locked) { setEditNotice({ ok: false, text: locked }); return }
+        const bottom = activeBottom
+        const result = bottom?.result
+        if (!activeTable || !activeConnection || bottom?.status !== 'success' || !result) return
+        if (!editMeta || !editMeta.supported) {
+          setEditNotice({ ok: false, text: editReasonText(editMeta?.reasonCode) })
+          return
+        }
+        const column = result.columns?.[colIndex]
+        if (!column) return
+        const actualRows = result.rows.length
+        if (rowIndex >= actualRows) {
+          const insertDraft = activeTableEdit.inserts[rowIndex - actualRows]
+          if (!insertDraft) return
+          const columnDef = editColumns.find((entry) => entry.name === column.name)
+          if (!columnDef || columnDef.generated === true) {
+            setEditNotice({ ok: false, text: t('editGeneratedColumn') })
+            return
+          }
+          const wire = Object.hasOwn(insertDraft.values, column.name) ? insertDraft.values[column.name] : WIRE_DEFAULT
+          setEditNotice(null)
+          setCellEditor({
+            rowRef: { kind: 'insert', id: insertDraft.id }, rowIndex, insertIndex: rowIndex - actualRows, colIndex,
+            columnName: column.name, text: wireToEditorText(wire), intent: editorIntentFor(wire), originalWire: null,
+          })
+          return
+        }
+        const access = canEditExistingCell(result, rowIndex, editMeta, editColumns, column.name, editKind)
+        if (!access.ok) {
+          setEditNotice({ ok: false, text: editReasonText(access.reasonKey) })
+          return
+        }
+        if (activeTableEdit.deletes?.[access.identity.token]) {
+          setEditNotice({ ok: false, text: t('editPendingDelete') })
+          return
+        }
+        const draft = activeTableEdit.updates?.[access.identity.token]
+        const currentWire = draft && Object.hasOwn(draft.changes, column.name) ? draft.changes[column.name] : access.originalWire
+        setEditNotice(null)
+        setCellEditor({
+          rowRef: { kind: 'existing', token: access.identity.token, key: access.identity.key }, rowIndex, colIndex,
+          columnName: column.name, text: wireToEditorText(currentWire), intent: editorIntentFor(currentWire), originalWire: access.originalWire,
+        })
+      }
+
+      function beginInsertColumnEdit(id, columnName) {
+        const locked = editLockedNotice()
+        if (locked) { setEditNotice({ ok: false, text: locked }); return }
+        const result = activeBottom?.result
+        const draft = activeTableEdit.inserts.find((entry) => entry.id === id)
+        if (!result || !draft) return
+        const columnDef = editColumns.find((entry) => entry.name === columnName)
+        if (!columnDef || columnDef.generated === true) {
+          setEditNotice({ ok: false, text: t('editGeneratedColumn') })
+          return
+        }
+        const insertIndex = activeTableEdit.inserts.findIndex((entry) => entry.id === id)
+        const visibleIndex = result.columns.findIndex((entry) => entry.name === columnName)
+        const wire = Object.hasOwn(draft.values, columnName) ? draft.values[columnName] : WIRE_DEFAULT
+        setEditNotice(null)
+        setCellEditor({
+          rowRef: { kind: 'insert', id }, rowIndex: result.rows.length + insertIndex, insertIndex,
+          colIndex: visibleIndex, columnName, text: wireToEditorText(wire), intent: editorIntentFor(wire), originalWire: null,
+        })
+        if (visibleIndex < 0) {
+          setGridSelection({ mode: 'row', anchor: { row: result.rows.length + insertIndex, col: 0 }, focus: { row: result.rows.length + insertIndex, col: 0 }, synthetic: true })
+        }
+      }
+
+      function cancelCellEditor() {
+        setCellEditor(null)
+        setEditNotice(null)
+      }
+
+      function commitCellEditor(specialWire = undefined) {
+        const editor = cellEditor
+        if (!editor || !activeConnection || !activeEditKey) return { ok: false }
+        const columnDef = editColumns.find((entry) => entry.name === editor.columnName) || activeTableColumns.find((entry) => entry.name === editor.columnName)
+        if (!columnDef) { setCellEditor(null); return { ok: false } }
+        let wire
+        if (specialWire !== undefined) wire = specialWire
+        else if (editor.intent === 'null' && editor.text === '') wire = WIRE_NULL
+        else if (editor.intent === 'default' && editor.text === '') wire = WIRE_DEFAULT
+        else if (editor.intent === 'empty' && editor.text === '') wire = { kind: 'text', value: '' }
+        else {
+          const parsed = wireFromInput(columnDef, editor.text, editKind, { forInsert: editor.rowRef.kind === 'insert' })
+          if (!parsed.ok) { setEditNotice({ ok: false, text: t(parsed.errorKey) }); return { ok: false } }
+          wire = parsed.wire
+        }
+        if (editor.rowRef.kind === 'existing' && wire.kind === 'default' && editKind === 'sqlite') {
+          setEditNotice({ ok: false, text: t('editDefaultUpdateUnsupported') })
+          return { ok: false }
+        }
+        const next = editor.rowRef.kind === 'insert'
+          ? setInsertCell(activeTableEdit, editor.rowRef.id, editor.columnName, wire)
+          : applyLocalCellEdit(activeTableEdit, { token: editor.rowRef.token, key: editor.rowRef.key }, editor.columnName, editor.originalWire, wire)
+        storeTableEdit(activeEditKey, next)
+        setCellEditor(null)
+        setEditNotice(null)
+        return { ok: true, next }
+      }
+
+      function beginInsertRow() {
+        const locked = editLockedNotice()
+        if (locked) { setEditNotice({ ok: false, text: locked }); return }
+        const result = activeBottom?.result
+        if (!activeTable || !activeEditKey || activeBottom?.status !== 'success' || !result) return
+        if (!editMeta?.supported || !editMeta?.canInsert) {
+          setEditNotice({ ok: false, text: editReasonText(editMeta?.reasonCode, 'editInsertUnsupported') })
+          return
+        }
+        const id = 'insert-' + Date.now().toString(36) + '-' + (++insertSeqRef.current) + '-' + Math.random().toString(36).slice(2, 7)
+        const insertIndex = activeTableEdit.inserts.length
+        const next = stageRowInsert(activeTableEdit, id)
+        storeTableEdit(activeEditKey, next)
+        setCellEditor(null)
+        setEditNotice(null)
+        const rowIndex = result.rows.length + insertIndex
+        setGridSelection({ mode: 'row', anchor: { row: rowIndex, col: 0 }, focus: { row: rowIndex, col: Math.max(0, result.columns.length - 1) }, synthetic: true })
+      }
+
+      function selectionRowRef(editState, result, selection) {
+        if (!selection?.anchor || !result || !editMeta) return null
+        if (selection.synthetic) {
+          const insertDraft = editState.inserts[selection.anchor.row - result.rows.length]
+          return insertDraft ? { kind: 'insert', id: insertDraft.id } : null
+        }
+        const identity = rowIdentity(result, selection.anchor.row, editMeta, editColumns, editKind)
+        return identity.ok ? { kind: 'existing', token: identity.token, key: identity.key } : null
+      }
+
+      function stageDeleteSelectedRow() {
+        const locked = editLockedNotice()
+        if (locked) { setEditNotice({ ok: false, text: locked }); return }
+        const result = activeBottom?.result
+        if (!result || !gridSelection?.anchor || activeBottom?.status !== 'success') return
+        const actualRows = result.rows.length
+        if (gridSelection.synthetic) {
+          const insertDraft = activeTableEdit.inserts[gridSelection.anchor.row - actualRows]
+          if (!insertDraft) return
+          const next = removeInsertRow(activeTableEdit, insertDraft.id)
+          storeTableEdit(activeEditKey, next)
+          setCellEditor(null)
+          setGridSelection(null)
+          setEditNotice({ ok: true, text: t('editInsertCancelled') })
+          return
+        }
+        if (!editMeta?.supported || !editMeta?.canDelete) {
+          setEditNotice({ ok: false, text: editReasonText(editMeta?.reasonCode, 'editDeleteUnsupported') })
+          return
+        }
+        const rowIndex = gridSelection.anchor.row
+        const identity = rowIdentity(result, rowIndex, editMeta, editColumns, editKind)
+        if (!identity.ok) { setEditNotice({ ok: false, text: editReasonText(identity.reasonKey, 'editDeleteUnsupported') }); return }
+        if (activeTableEdit.deletes[identity.token]) return
+        const capture = captureRowOriginal(result, rowIndex, editMeta, editColumns, editKind)
+        if (!capture.ok) {
+          const reason = capture.reasonKey === 'editHiddenColumn' ? 'editDeleteHiddenColumns' : capture.reasonKey === 'editLossyCell' ? 'editDeleteLossyCell' : capture.reasonKey
+          setEditNotice({ ok: false, text: editReasonText(reason, 'editDeleteUnsupported') })
+          return
+        }
+        const next = stageRowDelete(activeTableEdit, identity, capture.original)
+        storeTableEdit(activeEditKey, next)
+        setCellEditor(null)
+        setEditNotice(null)
+      }
+
+      function undoSelectedEdits() {
+        const locked = editLockedNotice()
+        if (locked) { setEditNotice({ ok: false, text: locked }); return }
+        const result = activeBottom?.result
+        if (!result || !gridSelection?.anchor || !activeEditKey) return
+        let next = activeTableEdit
+        let touched = false
+        let restoredDelete = false
+        const applyCellUndo = (rowRef, columnName) => {
+          if (!rowRef || !columnName) return
+          if (rowRef.kind === 'existing' && next.deletes?.[rowRef.token]) restoredDelete = true
+          next = undoCell(next, rowRef, columnName)
+          touched = true
+        }
+        if (gridSelection.mode === 'row') {
+          const rowRef = selectionRowRef(next, result, gridSelection)
+          if (!rowRef) return
+          if (rowRef.kind === 'existing' && next.deletes?.[rowRef.token]) restoredDelete = true
+          next = undoRow(next, rowRef)
+          touched = true
+        } else if (gridSelection.mode === 'rect' && gridSelection.focus) {
+          const r1 = Math.min(gridSelection.anchor.row, gridSelection.focus.row)
+          const r2 = Math.max(gridSelection.anchor.row, gridSelection.focus.row)
+          const c1 = Math.min(gridSelection.anchor.col, gridSelection.focus.col)
+          const c2 = Math.max(gridSelection.anchor.col, gridSelection.focus.col)
+          for (let r = r1; r <= r2; r++) {
+            const rowRef = selectionRowRef(next, result, { anchor: { row: r, col: gridSelection.anchor.col }, synthetic: r >= result.rows.length })
+            if (!rowRef) continue
+            for (let c = c1; c <= c2; c++) applyCellUndo(rowRef, result.columns[c]?.name)
+          }
+        } else {
+          const rowRef = selectionRowRef(next, result, gridSelection)
+          if (!rowRef) return
+          applyCellUndo(rowRef, result.columns[gridSelection.anchor.col]?.name)
+        }
+        if (!touched) return
+        storeTableEdit(activeEditKey, { ...next, unknown: false })
+        setCellEditor(null)
+        setEditNotice({ ok: true, text: t(restoredDelete ? 'editRestoreDeletedUndoHint' : 'editUndoApplied') })
+      }
+
+      function undoAllTableEdits() {
+        const locked = editLockedNotice()
+        if (locked) { setEditNotice({ ok: false, text: locked }); return }
+        if (!activeEditKey) return
+        storeTableEdit(activeEditKey, clearTableEdit())
+        setCellEditor(null)
+        setEditNotice({ ok: true, text: t('editUndoAllApplied') })
+      }
+
+      function acknowledgeUnknownCommit() {
+        if (!activeEditKey || !activeTableEdit.unknown || tableCommitRunning) return
+        storeTableEdit(activeEditKey, markCommitUnknown(activeTableEdit, false))
+        setEditNotice({ ok: true, text: t('editUnknownAcknowledged') })
+      }
+
+      async function performTableCommit(editState) {
+        const latest = getSnapshot()
+        const wsId = latest.workspaceId
+        const connId = wsId ? latest.selectedByWorkspace[wsId] || null : null
+        const bottom = connId ? latest.bottomByConn[connId] : null
+        const connection = (latest.connectionsByWorkspace[wsId]?.items || []).find((entry) => entry.id === connId)
+        if (!wsId || !connId || !connection || !bottom || bottom.source !== 'table' || !bottom.meta || bottom.status !== 'success') return
+        const key = editKeyFor(wsId, connId, bottom.meta)
+        if (latest.tableRuns?.[key]) return
+        if (editState.unknown) { setEditNotice({ ok: false, text: t('editUnknownLocked') }); return }
+        const operations = toMutationOperations(editState)
+        if (operations.length === 0) { setEditNotice({ ok: true, text: t('editNothingToCommit') }); return }
+        const meta = { ...bottom.meta }
+        const page = { ...bottom.page }
+        const requestId = 'edit-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
+        patch((current) => ({ tableRuns: { ...(current.tableRuns || {}), [key]: { requestId, startedAt: Date.now() } } }))
+        setCellEditor(null)
+        setEditNotice(null)
+        const stillSameTarget = () => {
+          const now = getSnapshot()
+          const currentConn = now.workspaceId === wsId ? now.selectedByWorkspace[wsId] || null : null
+          const currentBottom = currentConn === connId ? now.bottomByConn[connId] : null
+          return now.workspaceId === wsId && currentConn === connId && currentBottom?.source === 'table' && currentBottom.meta?.table === meta.table && currentBottom.meta?.schema === meta.schema && (currentBottom.meta?.database || null) === (meta.database || null)
+        }
+        // A response for table A must never paint feedback onto table B after
+        // the user navigates away while the transaction is in flight.
+        const noticeIfCurrent = (notice) => { if (stillSameTarget()) setEditNotice(notice) }
+        const body = {
+          action: 'mutateTable', workspaceId: wsId, connectionId: connId,
+          ...(connection.kind === 'sqlite' ? {} : { database: meta.database || bottom.meta.database }),
+          schema: meta.schema, table: meta.table, operations,
+        }
+        let data = null
+        let failure = null
+        try {
+          data = await apiRequest(body)
+        } catch (error) {
+          failure = error
+        }
+        if (failure) {
+          patch((current) => {
+            const runs = { ...(current.tableRuns || {}) }
+            delete runs[key]
+            return { tableRuns: runs }
+          })
+          const status = typeof failure.status === 'number' ? failure.status : 0
+          const unknown = failure.code === 'EDIT_OUTCOME_UNKNOWN' || !(status === 400 || status === 409)
+          if (unknown) {
+            const latestEdit = getSnapshot().tableEdits?.[key] || editState
+            storeTableEdit(key, markCommitUnknown(latestEdit, true))
+            noticeIfCurrent({ ok: false, text: t('editOutcomeUnknown') })
+          } else if (failure.code === 'EDIT_CONFLICT') {
+            noticeIfCurrent({ ok: false, text: t('editConflictDetected') + ' · ' + formatError(t, failure, { detail: true }) })
+          } else if (failure.code === 'EDIT_CONSTRAINT') {
+            noticeIfCurrent({ ok: false, text: t('editConstraintRolledBack') + ' · ' + formatError(t, failure, { detail: true }) })
+          } else {
+            noticeIfCurrent({ ok: false, text: formatError(t, failure, { detail: true }) })
+          }
+          return
+        }
+        const applied = data?.applied || {}
+        patch((current) => {
+          const edits = { ...(current.tableEdits || {}) }
+          edits[key] = emptyTableEdit()
+          const runs = { ...(current.tableRuns || {}) }
+          delete runs[key]
+          return { tableEdits: edits, tableRuns: runs }
+        })
+        const summary = { updated: applied.updated ?? 0, inserted: applied.inserted ?? 0, deleted: applied.deleted ?? 0, ms: data?.durationMs ?? 0 }
+        noticeIfCurrent({ ok: true, text: t('editCommitSuccess', summary) })
+        if (!stillSameTarget()) return
+        const limit = page.limit || DEFAULT_PAGE_SIZE
+        let offset = page.offset || 0
+        await loadTable(connId, wsId, meta.database || null, meta.schema, meta.table, meta.tableType, offset, limit, page.trail || [], meta.viewState)
+        let currentBottom = getSnapshot().bottomByConn[connId]
+        if (stillSameTarget() && currentBottom?.status === 'success' && (applied.deleted || 0) > 0 && offset > 0 && (currentBottom.result?.rowCount || 0) === 0) {
+          offset = Math.max(0, offset - limit)
+          await loadTable(connId, wsId, meta.database || null, meta.schema, meta.table, meta.tableType, offset, limit, [], meta.viewState)
+          currentBottom = getSnapshot().bottomByConn[connId]
+        }
+        if (stillSameTarget() && currentBottom?.status === 'error') {
+          noticeIfCurrent({ ok: true, text: t('editCommitSuccessRefreshFailed', summary) })
+        }
+      }
+
+      function requestTableCommit() {
+        if (cellEditor) {
+          const result = commitCellEditor()
+          if (!result.ok) return
+          void performTableCommit(result.next)
+        } else {
+          void performTableCommit(activeTableEdit)
+        }
       }
 
       function extractionPayload() {
@@ -4745,8 +5514,8 @@ window.__ModuleLoader__.load({
             add('native-run-sql', 'actionRunSqlScript', () => openTransferDialog('runSql', connection))
             addTemplates()
           }
-          add('edit', 'actionEditConnection', () => setDialog({ mode: 'edit', connection }))
-          add('delete', 'actionDeleteConnection', () => setDeleteTarget(connection), { danger: true })
+          add('edit', 'editConnection', () => requestEditConnection(connection))
+          add('delete', 'deleteConnection', () => requestDeleteConnection(connection), { danger: true })
         } else if (kind === 'database') {
           add('new-console', 'actionNewConsole', newConsole)
           add('open-sql', 'actionOpenSqlFile', openSql)
@@ -4932,6 +5701,152 @@ window.__ModuleLoader__.load({
       const selectedCellLossy = selectedCellInfo ? cellLossy(selectedCellInfo.result, selectedCellInfo.row, selectedCellInfo.col) : false
       const appliedTableQuery = activeBottom?.source === 'table' && activeBottom?.meta?.query ? activeBottom.meta.query : null
       const executedTableSql = activeBottom?.source === 'table' && activeBottom?.status === 'success' ? activeBottom.result?.executedSql : null
+      const editSummary = pendingSummary(activeTableEdit)
+      const editHasPending = editSummary.pending > 0
+      const editTableReady = Boolean(activeTable && activeBottom?.status === 'success' && activeBottom.result)
+      const editCanAttempt = Boolean(editTableReady && editMeta?.supported)
+      const editInteractionLocked = tableCommitRunning || activeTableEdit.unknown
+      const editResult = editTableReady ? activeBottom.result : null
+      const hiddenEditPrimaryKey = editResult && editMeta?.primaryKey?.length ? editMeta.primaryKey.filter((name) => !editResult.columns.some((column) => column.name === name)) : []
+      const editRowInfos = []
+      if (editResult) {
+        for (let r = 0; r < editResult.rows.length; r++) {
+          const identity = rowIdentity(editResult, r, editMeta, editColumns, editKind)
+          const token = identity.ok ? identity.token : null
+          editRowInfos.push({
+            kind: 'existing', rowIndex: r, identity,
+            update: token ? activeTableEdit.updates?.[token] || null : null,
+            deletion: token ? activeTableEdit.deletes?.[token] || null : null,
+          })
+        }
+        for (const insertDraft of activeTableEdit.inserts) editRowInfos.push({ kind: 'insert', id: insertDraft.id, insert: insertDraft })
+      }
+      const selectedInsertDraft = (() => {
+        if (!editResult) return null
+        if (cellEditor?.rowRef?.kind === 'insert') {
+          const found = activeTableEdit.inserts.find((entry) => entry.id === cellEditor.rowRef.id)
+          if (found) return found
+        }
+        if (gridSelection?.synthetic) return activeTableEdit.inserts[gridSelection.anchor.row - editResult.rows.length] || null
+        return null
+      })()
+      const renderWireValue = (wire, extraClass = '') => {
+        if (!wire) return null
+        if (wire.kind === 'null') return h('span', { className: 'dbw-null-pill' }, t('nullValue'))
+        if (wire.kind === 'default') return h('span', { className: 'dbw-default-pill' + (extraClass ? ' ' + extraClass : ''), title: t('editDefaultTitle') }, t('editDefault'))
+        if (wire.kind === 'boolean') return h('span', { className: 'dbw-cell-boolean' }, wire.value ? 'true' : 'false')
+        if (wire.kind === 'text' && wire.value === '') return h('span', { className: 'dbw-empty-cell', 'aria-label': t('emptyString') }, '""')
+        return h('span', { className: 'dbw-wire-value', title: String(wire.value) }, cellText(wire.value))
+      }
+      const editView = editResult ? {
+        actualRowCount: editResult.rows.length,
+        syntheticCount: activeTableEdit.inserts.length,
+        rowClass: (rowIndex) => {
+          const info = editRowInfos[rowIndex]
+          if (!info) return ''
+          if (info.kind === 'insert') return 'dbw-row-staged-insert'
+          if (info.deletion) return 'dbw-row-staged-delete'
+          if (info.update && Object.keys(info.update.changes || {}).length > 0) return 'dbw-row-staged-update'
+          return ''
+        },
+        rowNumberLabel: (rowIndex) => rowIndex >= editResult.rows.length ? '+' : undefined,
+        rowPickTitle: (rowIndex) => rowIndex >= editResult.rows.length
+          ? t('editInsertRowPick', { n: rowIndex - editResult.rows.length + 1 })
+          : (editRowInfos[rowIndex]?.deletion ? t('editPendingDelete') : undefined),
+        cellFor: (rowIndex, colIndex) => {
+          const info = editRowInfos[rowIndex]
+          const column = editResult.columns[colIndex]
+          if (!info || !column) return null
+          const colDef = editColumns.find((entry) => entry.name === column.name) || activeTableColumns.find((entry) => entry.name === column.name)
+          if (info.kind === 'insert') {
+            if (colDef?.generated === true) return { className: 'dbw-cell-generated', state: 'generated', editable: false, title: t('editGeneratedColumn'), content: h('span', { className: 'dbw-generated-cell' }, '—') }
+            const wire = Object.hasOwn(info.insert.values, column.name) ? info.insert.values[column.name] : WIRE_DEFAULT
+            const editorHere = Boolean(cellEditor && cellEditor.rowRef.kind === 'insert' && cellEditor.rowRef.id === info.id && cellEditor.columnName === column.name && cellEditor.colIndex === colIndex)
+            return {
+              className: wire.kind === 'default' ? 'dbw-cell-staged-default' : wire.kind === 'null' ? 'dbw-cell-staged-null' : 'dbw-cell-staged-insert',
+              state: 'insert', editable: !editInteractionLocked,
+              title: t('editInsertCellTitle', { column: column.name }),
+              ...(editorHere ? { editor: { text: cellEditor.text } } : { content: renderWireValue(wire) }),
+            }
+          }
+          if (info.deletion) {
+            return { className: 'dbw-cell-staged-delete', state: 'delete', editable: false, title: t('editPendingDelete') }
+          }
+          const changed = info.update && Object.hasOwn(info.update.changes || {}, column.name)
+          const token = info.identity.ok ? info.identity.token : null
+          const editorHere = Boolean(cellEditor && token && cellEditor.rowRef.kind === 'existing' && cellEditor.rowRef.token === token && cellEditor.columnName === column.name && cellEditor.colIndex === colIndex)
+          if (changed) {
+            const wire = info.update.changes[column.name]
+            return {
+              className: 'dbw-cell-modified' + (wire.kind === 'null' ? ' dbw-cell-null' : wire.kind === 'default' ? ' dbw-cell-staged-default' : ''),
+              state: 'modified', editable: !editInteractionLocked,
+              title: t('editCellModifiedTitle', { column: column.name }),
+              ...(editorHere ? { editor: { text: cellEditor.text } } : { content: renderWireValue(wire) }),
+            }
+          }
+          if (editorHere) return { editor: { text: cellEditor.text }, editable: true, state: 'editing' }
+          if (!editMeta?.supported) return { editable: false, state: 'readonly', title: editReasonText(editMeta?.reasonCode) }
+          if (!editMeta.canUpdate) return { editable: false, state: 'readonly', title: editReasonText(editMeta.reasonCode, 'editUpdateUnsupported') }
+          if (colDef?.generated === true) return { editable: false, state: 'generated', title: t('editGeneratedColumn') }
+          if (colDef?.primaryKey === true) return { editable: false, state: 'readonly', title: t('editPrimaryKeyReadOnly') }
+          return { editable: !editInteractionLocked, state: 'plain' }
+        },
+        onActivate: (rowIndex, colIndex) => beginCellEdit(rowIndex, colIndex),
+        onEditorChange: (text) => { setCellEditor((current) => current ? { ...current, text, intent: null } : current); setEditNotice(null) },
+        onEditorConfirm: () => { commitCellEditor() },
+        onEditorConfirmAndCommit: () => { const result = commitCellEditor(); if (result.ok) void performTableCommit(result.next) },
+        onEditorCancel: cancelCellEditor,
+        onCommitShortcut: requestTableCommit,
+      } : null
+
+      // Normal inserts are edited directly in the synthetic grid row. Only
+      // columns hidden from the current projection need a compact, collapsed
+      // auxiliary editor; it never occupies the result body by default.
+      const visibleEditColumnNames = new Set((editResult?.columns || []).map((column) => column.name))
+      const hiddenInsertColumns = editColumns.filter((column) => column.generated !== true && !visibleEditColumnNames.has(column.name))
+      const insertEditorCard = selectedInsertDraft && hiddenInsertColumns.length > 0 ? h('div', { className: 'dbw-insert-editor', 'data-dbw-insert-editor': selectedInsertDraft.id },
+        h('div', { className: 'dbw-insert-editor-head' },
+          h('button', {
+            type: 'button', className: 'dbw-insert-hidden-toggle', 'data-dbw-insert-hidden-toggle': 'true',
+            'aria-expanded': insertHiddenOpen,
+            onClick: () => setInsertHiddenOpen((open) => !open),
+          }, h(Icon, { name: 'chevron', size: 10, className: insertHiddenOpen ? '' : 'dbw-chevron-down' }),
+          t('editInsertHiddenToggle', { count: hiddenInsertColumns.length, n: activeTableEdit.inserts.findIndex((entry) => entry.id === selectedInsertDraft.id) + 1 })),
+          h('span', { className: 'dbw-hint' }, t('editInsertDefaultHint'))),
+        insertHiddenOpen ? h('div', { className: 'dbw-insert-columns', 'data-dbw-insert-hidden-columns': 'true' }, hiddenInsertColumns.map((column) => {
+          const wire = Object.hasOwn(selectedInsertDraft.values, column.name) ? selectedInsertDraft.values[column.name] : WIRE_DEFAULT
+          const editorHere = Boolean(cellEditor && cellEditor.rowRef.kind === 'insert' && cellEditor.rowRef.id === selectedInsertDraft.id && cellEditor.columnName === column.name)
+          return h('div', { key: column.name, className: 'dbw-insert-column-row', 'data-dbw-insert-column': column.name },
+            h('button', {
+              type: 'button', className: 'dbw-insert-column-name', title: t('editInsertCellTitle', { column: column.name }),
+              disabled: editInteractionLocked || !editCanAttempt,
+              onClick: () => beginInsertColumnEdit(selectedInsertDraft.id, column.name),
+              onDoubleClick: () => beginInsertColumnEdit(selectedInsertDraft.id, column.name),
+            },
+              h('span', { className: 'dbw-insert-column-title' }, column.name),
+              column.primaryKey ? h('span', { className: 'dbw-insert-badge dbw-insert-pk', title: t('primaryKey') }, h(Icon, { name: 'key', size: 10 })) : null,
+              column.nullable === false ? h('span', { className: 'dbw-insert-badge' }, 'NOT NULL') : null,
+              column.type ? h('span', { className: 'dbw-insert-type' }, column.type) : null),
+            h('div', { className: 'dbw-insert-value' },
+              editorHere ? h('input', {
+                type: 'text', className: 'dbw-cell-editor-input dbw-insert-input', autoFocus: true, spellCheck: false, autoComplete: 'off',
+                value: cellEditor.text, 'aria-label': t('editCellInputLabel', { column: column.name }),
+                onChange: (event) => editView.onEditorChange(event.target.value),
+                onKeyDown: (event) => {
+                  event.stopPropagation()
+                  if (event.key === 'Enter' && !event.shiftKey && !event.altKey) {
+                    event.preventDefault()
+                    if (event.ctrlKey || event.metaKey) editView.onEditorConfirmAndCommit()
+                    else editView.onEditorConfirm()
+                  } else if (event.key === 'Escape') { event.preventDefault(); editView.onEditorCancel() }
+                },
+              }) : h('span', { className: 'dbw-insert-value-display', title: t('editClickToEdit'), onClick: () => beginInsertColumnEdit(selectedInsertDraft.id, column.name) }, renderWireValue(wire)),
+              h('button', { type: 'button', className: 'dbw-insert-special', 'data-dbw-insert-null': column.name, disabled: editInteractionLocked || !editCanAttempt, onClick: () => { const next = setInsertCell(activeTableEdit, selectedInsertDraft.id, column.name, WIRE_NULL); storeTableEdit(activeEditKey, next); setCellEditor(null); setEditNotice(null) } }, t('editNullButton')),
+              h('button', { type: 'button', className: 'dbw-insert-special', 'data-dbw-insert-empty': column.name, disabled: editInteractionLocked || !editCanAttempt, onClick: () => { const next = setInsertCell(activeTableEdit, selectedInsertDraft.id, column.name, { kind: 'text', value: '' }); storeTableEdit(activeEditKey, next); setCellEditor(null); setEditNotice(null) } }, t('editEmptyButton')),
+              h('button', { type: 'button', className: 'dbw-insert-special', 'data-dbw-insert-default': column.name, disabled: editInteractionLocked || !editCanAttempt, onClick: () => { const next = setInsertCell(activeTableEdit, selectedInsertDraft.id, column.name, WIRE_DEFAULT); storeTableEdit(activeEditKey, next); setCellEditor(null); setEditNotice(null) } }, t('editDefault'))
+            ))
+        })) : null) : null
+
       const tableToolbar = activeTable ? h('div', { className: 'dbw-table-area', 'data-dbw-table-toolbar': 'true' },
         h('div', { className: 'dbw-table-toolbar', role: 'group', 'aria-label': t('tableViewLabel') },
           h('label', { className: 'dbw-table-filter-field dbw-table-filter-where' },
@@ -4939,7 +5854,7 @@ window.__ModuleLoader__.load({
             h('input', {
               type: 'text', className: 'dbw-filter-input', value: activeTableView.where,
               'data-dbw-where': 'true', placeholder: t('wherePlaceholder'), list: tableFilterListId,
-              spellCheck: false, autoComplete: 'off', 'aria-label': t('tableWhere'),
+              spellCheck: false, autoComplete: 'off', 'aria-label': t('tableWhere'), disabled: tableCommitRunning,
               onChange: (event) => updateTableViewDraft({ where: event.target.value }),
               onKeyDown: (event) => { if (event.key === 'Enter') { event.preventDefault(); applyTableView({ ...activeTableView, where: event.target.value }) } },
             })),
@@ -4948,28 +5863,90 @@ window.__ModuleLoader__.load({
             h('input', {
               type: 'text', className: 'dbw-filter-input', value: activeTableView.orderBy,
               'data-dbw-order': 'true', placeholder: t('orderPlaceholder'), list: tableFilterListId,
-              spellCheck: false, autoComplete: 'off', 'aria-label': t('tableOrderBy'),
+              spellCheck: false, autoComplete: 'off', 'aria-label': t('tableOrderBy'), disabled: tableCommitRunning,
               onChange: (event) => updateTableViewDraft({ orderBy: event.target.value }),
               onKeyDown: (event) => { if (event.key === 'Enter') { event.preventDefault(); applyTableView({ ...activeTableView, orderBy: event.target.value }) } },
             })),
           h('datalist', { id: tableFilterListId }, activeTableColumns.map((column) => h('option', { key: column.name, value: quoteSqlIdentifier(column.name, activeConnection.kind) }))),
-          h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-primary', 'data-dbw-apply-query': 'true', onClick: () => applyTableView(activeTableView) }, t('applyTableQuery')),
-          h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', 'data-dbw-reset-query': 'true', onClick: resetTableView }, t('resetTableQuery')),
+          h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-primary', 'data-dbw-apply-query': 'true', disabled: tableCommitRunning, onClick: () => applyTableView(activeTableView) }, t('applyTableQuery')),
+          h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', 'data-dbw-reset-query': 'true', disabled: tableCommitRunning, onClick: resetTableView }, t('resetTableQuery')),
           h('button', {
             type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost dbw-column-manager-btn',
-            'aria-expanded': columnsManagerOpen, disabled: activeTableColumns.length === 0,
+            'aria-expanded': columnsManagerOpen, disabled: activeTableColumns.length === 0 || tableCommitRunning,
             title: activeTableColumns.length === 0 ? t(activeBottom?.status === 'loading' ? 'columnMetaLoading' : 'columnMetaUnavailable') : t('columnManagerTitle'),
             onClick: () => setColumnsManagerOpen((open) => !open),
           }, t('columnManagerButton', { visible: visibleTableColumns.length, total: activeTableColumns.length })),
           h('button', {
             type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', 'data-dbw-filter-cell': 'true',
-            disabled: !selectedCellInfo || selectedCellLossy, title: selectedCellLossy ? t('selectedCellUnavailable') : t('selectCellFilter'),
+            disabled: !selectedCellInfo || selectedCellLossy || tableCommitRunning, title: selectedCellLossy ? t('selectedCellUnavailable') : t('selectCellFilter'),
             onClick: appendWhereFilter,
           }, t('selectCellFilter')),
           selectedCellInfo
             ? h('span', { className: 'dbw-selected-cell-label', title: selectedCellLossy ? t('selectedCellUnavailable') : undefined },
               t('selectedCell', { column: selectedCellInfo.name }) + ' · ' + (selectedCellInfo.value === null || selectedCellInfo.value === undefined ? t('selectedCellNull') : selectedCellInfo.value === '' ? t('selectedCellEmpty') : cellText(selectedCellInfo.value)))
             : null),
+        h('div', { className: 'dbw-edit-toolbar', 'data-dbw-edit-toolbar': 'true', role: 'group', 'aria-label': t('editToolbarLabel') },
+          h('button', {
+            type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', 'data-dbw-add-row': 'true',
+            disabled: editInteractionLocked || !editCanAttempt || !editMeta?.canInsert,
+            title: !editMeta?.supported ? editReasonText(editMeta?.reasonCode) : !editMeta?.canInsert ? t('editInsertUnsupported') : t('editAddRowTitle'),
+            onClick: beginInsertRow,
+          }, h(Icon, { name: 'plus', size: 12 }), t('editAddRow')),
+          h('button', {
+            type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', 'data-dbw-delete-row': 'true',
+            disabled: editInteractionLocked || !editCanAttempt || !gridSelection?.anchor,
+            title: t('editDeleteRowTitle'), onClick: stageDeleteSelectedRow,
+          }, h(Icon, { name: 'trash', size: 12 }), t('editDeleteRow')),
+          h('button', {
+            type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', 'data-dbw-undo-selected': 'true',
+            disabled: editInteractionLocked || editSummary.pending === 0 || !gridSelection?.anchor,
+            title: t('editUndoSelectedTitle'), onClick: undoSelectedEdits,
+          }, t('editUndoSelected')),
+          h('button', {
+            type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', 'data-dbw-undo-all': 'true',
+            disabled: editInteractionLocked || editSummary.pending === 0,
+            onClick: undoAllTableEdits,
+          }, t('editUndoAll')),
+          h('span', { className: 'dbw-edit-counts', 'data-dbw-edit-counts': 'true', role: 'status' },
+            h('span', { className: 'dbw-edit-count dbw-edit-count-update', 'data-dbw-edit-updates': String(editSummary.updates) }, t('editCountUpdates', { count: editSummary.updates })),
+            h('span', { className: 'dbw-edit-count dbw-edit-count-insert', 'data-dbw-edit-inserts': String(editSummary.inserts) }, t('editCountInserts', { count: editSummary.inserts })),
+            h('span', { className: 'dbw-edit-count dbw-edit-count-delete', 'data-dbw-edit-deletes': String(editSummary.deletes) }, t('editCountDeletes', { count: editSummary.deletes }))),
+          h('button', {
+            type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-primary dbw-edit-commit', 'data-dbw-commit-edits': 'true',
+            disabled: !editHasPending || editInteractionLocked || !editCanAttempt,
+            title: t('editCommitTitle'), onClick: requestTableCommit,
+          }, tableCommitRunning ? h('span', { className: 'dbw-spin' }) : h(Icon, { name: 'check', size: 12 }),
+          t(tableCommitRunning ? 'editCommitting' : 'editCommit', { count: editSummary.pending }))),
+        activeTableEdit.unknown ? h('div', { className: 'dbw-edit-unknown', role: 'alert', 'data-dbw-edit-unknown': 'true' },
+          h('span', null, t('editOutcomeUnknown')), h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm', 'data-dbw-ack-unknown': 'true', disabled: tableCommitRunning, onClick: acknowledgeUnknownCommit }, t('editUnknownAcknowledge'))) : null,
+        editNotice ? h('div', {
+          className: 'dbw-edit-notice ' + (editNotice.ok ? 'dbw-edit-notice-ok' : 'dbw-edit-notice-error'),
+          role: editNotice.ok ? 'status' : 'alert', 'data-dbw-edit-notice': editNotice.ok ? 'ok' : 'error', 'aria-live': 'polite',
+        }, editNotice.text) : null,
+        editHasPending ? h('div', { className: 'dbw-edit-memory-note', 'data-dbw-edit-memory-note': 'true', role: 'note' }, t('editMemoryOnlyNotice')) : null,
+        editResult && editMeta && !editMeta.supported ? h('div', { className: 'dbw-note-warn', 'data-dbw-edit-capability': 'unsupported' }, editReasonText(editMeta.reasonCode)) : null,
+        editResult && editMeta?.supported && !editMeta.canUpdate ? h('div', { className: 'dbw-edit-insert-only', 'data-dbw-edit-capability': 'insert-only', role: 'note' },
+          editReasonText(editMeta.reasonCode || 'editNoPrimaryKey')) : null,
+        hiddenEditPrimaryKey.length > 0 && editMeta?.canUpdate ? h('div', { className: 'dbw-note-warn dbw-edit-hidden-pk', 'data-dbw-edit-hidden-pk': hiddenEditPrimaryKey.join(',') },
+          h('span', null, t('editHiddenPrimaryKeyHint', { columns: hiddenEditPrimaryKey.join(', ') })),
+          h('button', {
+            type: 'button', className: 'dbw-btn dbw-btn-sm', 'data-dbw-edit-show-pk': 'true', disabled: tableCommitRunning,
+            onClick: () => applyTableView({ ...activeTableView, hiddenColumns: (activeTableView.hiddenColumns || []).filter((name) => !hiddenEditPrimaryKey.includes(name)), ...(editColumns.some((column) => column.generated === true && hiddenEditPrimaryKey.includes(column.name)) ? { includeGenerated: true } : {}) }),
+          }, t('editShowPrimaryKeys'))) : null,
+        cellEditor ? h('div', { className: 'dbw-cell-edit-bar', 'data-dbw-cell-editor': 'true', role: 'group', 'aria-label': t('editCellEditorLabel') },
+          h('span', { className: 'dbw-cell-edit-title' }, t('editingCell', { column: cellEditor.columnName })),
+          h('span', { className: 'dbw-hint' }, t('editCellKeysHint')),
+          h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-primary', 'data-dbw-editor-confirm': 'true', onMouseDown: (event) => event.preventDefault(), onClick: () => commitCellEditor() }, t('editConfirmLocal')),
+          h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm', 'data-dbw-editor-null': 'true', onMouseDown: (event) => event.preventDefault(), onClick: () => commitCellEditor(WIRE_NULL) }, t('editNullButton')),
+          h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm', 'data-dbw-editor-empty': 'true', onMouseDown: (event) => event.preventDefault(), onClick: () => commitCellEditor({ kind: 'text', value: '' }) }, t('editEmptyButton')),
+          h('button', {
+            type: 'button', className: 'dbw-btn dbw-btn-sm', 'data-dbw-editor-default': 'true', onMouseDown: (event) => event.preventDefault(),
+            disabled: editKind === 'sqlite' && cellEditor.rowRef.kind === 'existing',
+            title: editKind === 'sqlite' && cellEditor.rowRef.kind === 'existing' ? t('editDefaultUpdateUnsupported') : t('editDefaultTitle'),
+            onClick: () => commitCellEditor(WIRE_DEFAULT),
+          }, t('editDefault')),
+          h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', 'data-dbw-editor-cancel': 'true', onMouseDown: (event) => event.preventDefault(), onClick: cancelCellEditor }, t('editCancelLocal'))) : null,
+        insertEditorCard,
         columnsManagerOpen && activeTable ? h('div', { className: 'dbw-column-manager', role: 'region', 'aria-label': t('columnManagerTitle'), 'data-dbw-column-manager': 'true' },
           activeTableColumns.length === 0
             ? h('div', { className: 'dbw-hint' }, t(activeBottom?.status === 'loading' ? 'columnMetaLoading' : 'columnMetaUnavailable'))
@@ -5028,6 +6005,8 @@ window.__ModuleLoader__.load({
             : t('extractorPageRange', { from: extractorOffset + 1, to: extractorOffset + extractorRange.rowIndices.length, cols: extractorResult.columns.length })
         } else if (extractorRange.mode === 'row') {
           extractorRangeLabel = t('extractorRowRange', { row: extractorOffset + extractorRange.rowIndices[0] + 1, cols: extractorResult.columns.length })
+        } else if (extractorRange.mode === 'none') {
+          extractorRangeLabel = t('extractorDraftRowNoData')
         } else if (extractorRange.mode === 'cell') {
           extractorRangeLabel = t('extractorCellRange', { row: extractorOffset + extractorRange.rowIndices[0] + 1, column: extractorResult.columns[extractorRange.colIndices[0]].name })
         } else {
@@ -5098,6 +6077,8 @@ window.__ModuleLoader__.load({
           onSortColumn: activeTable ? applyHeaderSort : undefined,
           sortDirectionFor: activeTable ? sortDirectionFor : undefined,
           onCopySelected: extractorResult ? () => { void copyExtraction() } : undefined,
+          editView: activeTable ? editView : null,
+          tableLocked: tableCommitRunning,
         }))
 
       const leftPane = h('aside', { className: 'dbw-left', 'aria-label': t('sources') },
@@ -5110,12 +6091,12 @@ window.__ModuleLoader__.load({
           h('button', {
             type: 'button', className: 'dbw-icon-btn', title: t('editConnection'), 'aria-label': t('editConnection'),
             disabled: !activeConnection || refreshing,
-            onClick: () => { if (activeConnection) setDialog({ mode: 'edit', connection: activeConnection }) },
+            onClick: () => { if (activeConnection) requestEditConnection(activeConnection) },
           }, h(Icon, { name: 'edit', size: 14 })),
           h('button', {
             type: 'button', className: 'dbw-icon-btn dbw-danger-hover', title: t('deleteConnection'), 'aria-label': t('deleteConnection'),
             disabled: !activeConnection || refreshing,
-            onClick: () => { if (activeConnection) setDeleteTarget(activeConnection) },
+            onClick: () => { if (activeConnection) requestDeleteConnection(activeConnection) },
           }, h(Icon, { name: 'trash', size: 14 }))),
         h(SourceTreeV2, {
           t, connections, connectionStatus: connectionState.status,
@@ -5267,6 +6248,7 @@ window.__ModuleLoader__.load({
           ? h(ConnectionDialog, {
             key: dialog.mode === 'edit' ? 'edit-' + dialog.connection.id : 'new',
             t, mode: dialog.mode, connection: dialog.connection || null, workspaceId,
+            credentialStorage: state.credentialStorage || 'unavailable',
             onClose: () => setDialog(null), onSaved: handleSaved,
           })
           : null,

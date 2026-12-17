@@ -696,8 +696,8 @@ test('driver helpers: optional MySQL database, PostgreSQL fallback, deterministi
     { name: 'id', type: 'integer', nullable: false },
     { name: 'note', type: 'character varying(20)', nullable: true },
   ]).columns, [
-    { name: 'id', type: 'integer', nullable: false, generated: false },
-    { name: 'note', type: 'character varying(20)', nullable: true, generated: false },
+    { name: 'id', type: 'integer', nullable: false, primaryKey: false, generated: false },
+    { name: 'note', type: 'character varying(20)', nullable: true, primaryKey: false, generated: false },
   ])
   const manyPgColumns = pgColumnMetadata(Array.from({ length: 513 }, (_, index) => ({ name: 'c' + index, type: 'text', nullable: true })))
   assert.equal(manyPgColumns.columns.length, 512)

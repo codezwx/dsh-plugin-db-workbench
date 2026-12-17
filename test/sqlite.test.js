@@ -136,7 +136,10 @@ test('real SQLite controlled table data: WHERE/ORDER BY/projection/comments/pagi
   assert.deepEqual(first.rows, [['delta', 4]])
   assert.deepEqual(first.cellMeta, [['s', 'n']])
   assert.ok(!/"note"|"big"|"ratio"|"payload"|"active"|SELECT \*/.test(first.executedSql))
-  assert.ok(!JSON.stringify(first).includes('note'))
+  // The dev.4 edit capability metadata intentionally lists full catalog columns;
+  // projected data, columns, cellMeta and executed SQL never expose unselected columns.
+  assert.ok(!JSON.stringify({ columns: first.columns, rows: first.rows, cellMeta: first.cellMeta }).includes('note'))
+  assert.ok(first.edit.columns.some((column) => column.name === 'note'))
   assert.ok(!first.executedSql.includes('*'))
 
   // Offset is global within the filtered ordering, not a per-query reset.

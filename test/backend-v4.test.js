@@ -536,9 +536,12 @@ test('MySQL table-data uses controlled SQL, look-ahead params, catalog whitelist
     'LIMIT ? OFFSET ?',
   ].join('\n')
   assert.deepEqual(state.setup.map((entry) => entry.sql), sessionSetupStatements(9000))
-  assert.equal(state.metadata.length, 1)
+  // One exact-column whitelist lookup plus one joined edit-metadata read.
+  assert.equal(state.metadata.length, 2)
   assert.deepEqual(state.metadata[0].values, ['shop', 'orders'])
   assert.match(state.metadata[0].sql, /information_schema\.columns/)
+  assert.deepEqual(state.metadata[1].values, ['shop', 'orders'])
+  assert.match(state.metadata[1].sql, /information_schema\.key_column_usage/)
   assert.equal(state.streams.length, 1)
   assert.equal(state.streams[0].sql, expectedSql)
   assert.equal(state.streams[0].rowsAsArray, true)
@@ -557,7 +560,7 @@ test('MySQL table-data uses controlled SQL, look-ahead params, catalog whitelist
   assert.equal(Object.hasOwn(result, 'readOnly'), false)
   assert.equal(state.destroyed, 1)
 
-  // No projection: old SELECT * shape, no catalog call, same look-ahead values.
+  // No projection: old SELECT * shape, no column whitelist call, same look-ahead values.
   state.setup.length = 0; state.metadata.length = 0; state.streams.length = 0
   state.fields = [{ name: 'id' }, { name: 'name' }]
   state.rows = [[1, 'a'], [2, 'b'], [3, 'c']]
@@ -565,7 +568,8 @@ test('MySQL table-data uses controlled SQL, look-ahead params, catalog whitelist
     kind: 'table-data', target: MYSQL_TARGET, secrets: { password: 'pw' },
     options: { timeoutMs: 9000, schema: 'shop', table: 'orders', limit: 2, offset: 0 },
   })
-  assert.equal(state.metadata.length, 0)
+  assert.equal(state.metadata.length, 1)
+  assert.match(state.metadata[0].sql, /information_schema\.key_column_usage/)
   assert.equal(state.streams[0].sql, 'SELECT *\nFROM `shop`.`orders`\nLIMIT ? OFFSET ?')
   assert.deepEqual(state.streams[0].values, [3, 0])
   assert.deepEqual(plain.columns, [{ name: 'id' }, { name: 'name' }])
@@ -692,7 +696,7 @@ test('PostgreSQL table-data uses controlled SQL, look-ahead params, catalog whit
   ].join('\n')
   assert.equal(state.connects, 1)
   assert.equal(state.ends, 1)
-  assert.equal(state.queries.length, 4)
+  assert.equal(state.queries.length, 5)
   assert.equal(state.queries[0].kind, 'simple')
   assert.equal(state.queries[0].sql, 'SET statement_timeout = 9000')
   assert.equal(state.queries[1].kind, 'simple')
@@ -718,7 +722,7 @@ test('PostgreSQL table-data uses controlled SQL, look-ahead params, catalog whit
   assert.equal(Object.hasOwn(result, 'readOnly'), false)
   assert.ok(!state.queries.some((entry) => /BEGIN|COMMIT|ROLLBACK|READ ONLY|SET LOCAL/i.test(String(entry.sql))))
 
-  // No projection: old SELECT * shape, no catalog lookup, same look-ahead values.
+  // No projection: old SELECT * shape, no column whitelist lookup, same look-ahead values.
   state.queries.length = 0
   state.fields = [{ name: 'id' }, { name: 'status' }]
   state.rows = [[1, 'paid'], [2, 'pending'], [3, 'paid']]
@@ -726,7 +730,7 @@ test('PostgreSQL table-data uses controlled SQL, look-ahead params, catalog whit
     kind: 'table-data', target: PG_TARGET, secrets: { password: 'pw' },
     options: { timeoutMs: 9000, schema: 'public', table: 'orders', limit: 2, offset: 0 },
   })
-  assert.equal(state.queries.length, 3)
+  assert.equal(state.queries.length, 4)
   assert.ok(state.queries.slice(0, 2).every((entry) => entry.kind === 'simple' && !String(entry.sql).includes('pg_attribute')))
   assert.equal(state.queries[2].kind, 'stream')
   assert.equal(state.queries[2].sql, 'SELECT *\nFROM "public"."orders"\nLIMIT $1 OFFSET $2')
@@ -798,8 +802,8 @@ test('PostgreSQL table-data uses controlled SQL, look-ahead params, catalog whit
   assert.ok(columnsQuery)
   assert.match(columnsQuery.sql, /\(a\.attgenerated <> ''\) AS generated/)
   assert.deepEqual(columnsResult.columns, [
-    { name: 'id', type: 'integer', nullable: false, generated: false },
-    { name: 'doubled', type: 'integer', nullable: true, generated: true },
+    { name: 'id', type: 'integer', nullable: false, primaryKey: false, generated: false },
+    { name: 'doubled', type: 'integer', nullable: true, primaryKey: false, generated: true },
   ])
 })
 
@@ -827,11 +831,11 @@ test('column metadata helpers mark generated columns without changing primaryKey
     { name: 'raw', type: 'integer', nullable: true, attgenerated: 's' },
     { name: 'empty', type: 'integer', nullable: true, generated: '' },
   ]).columns, [
-    { name: 'id', type: 'integer', nullable: false, generated: false },
-    { name: 'note', type: 'character varying(20)', nullable: true, generated: false },
-    { name: 'plain', type: 'integer', nullable: false, generated: false },
-    { name: 'stored', type: 'integer', nullable: true, generated: true },
-    { name: 'raw', type: 'integer', nullable: true, generated: true },
-    { name: 'empty', type: 'integer', nullable: true, generated: false },
+    { name: 'id', type: 'integer', nullable: false, primaryKey: false, generated: false },
+    { name: 'note', type: 'character varying(20)', nullable: true, primaryKey: false, generated: false },
+    { name: 'plain', type: 'integer', nullable: false, primaryKey: false, generated: false },
+    { name: 'stored', type: 'integer', nullable: true, primaryKey: false, generated: true },
+    { name: 'raw', type: 'integer', nullable: true, primaryKey: false, generated: true },
+    { name: 'empty', type: 'integer', nullable: true, primaryKey: false, generated: false },
   ])
 })

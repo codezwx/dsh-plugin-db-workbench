@@ -1,7 +1,7 @@
 {
   "name": "dsh-plugin-db-workbench",
-  "version": "0.2.0-dev.3",
-  "description": "Database workbench for DeepSeek Harness: isolated SQLite, PostgreSQL and MySQL connections, collapsible object groups, controlled table-data filtering and extraction, read/write SQL editor, and task-isolated whole-database native export/import/script execution.",
+  "version": "0.2.0-dev.5",
+  "description": "Database workbench for DeepSeek Harness: isolated SQLite, PostgreSQL and MySQL connections with optional Windows DPAPI-encrypted remembered passwords, structured transactional grid editing with shared local drafts, collapsible object groups, controlled table filtering/extraction, read/write SQL editor and native whole-database transfer.",
   "type": "module",
   "main": "./host.js",
   "exports": {

@@ -8,6 +8,7 @@ function loadClient() {
   let definition = null
   const sandbox = {
     window: { __ModuleLoader__: { load(value) { definition = value } } },
+    TextEncoder,
   }
   vm.runInNewContext(source, sandbox, { filename: 'client.js' })
   assert.equal(definition.id, 'dsh-plugin-db-workbench')
@@ -231,4 +232,101 @@ test('client result helpers retain NULLs, cap rendering, and format cells withou
   assert.equal(typeof connectionSummary({ kind: 'postgres', host: 'localhost', port: 5432, database: 'app', username: 'reader' }), 'string')
   assert.equal(catalogTableCount({ schemas: [{ tables: [{}, {}] }, { tables: [{}] }] }), 3)
   assert.equal(catalogTableCount(null), 0)
+})
+
+test('extractors share range and format state, guard CSV formulas, preserve null/empty/newlines, duplicates and exact JSON', () => {
+  const { plugin } = loadClient()
+  const { formatExtraction, extractionRange, EXTRACT_FORMATS } = plugin.__test
+  assert.deepEqual(Array.from(EXTRACT_FORMATS), ['csv', 'tsv', 'pipe', 'semicolon', 'json', 'markdown', 'sqlInsert', 'sqlUpdate', 'sqlWhere'])
+  const result = {
+    columns: [{ name: 'code' }, { name: 'dup' }, { name: 'dup' }, { name: 'big' }, { name: 'note' }],
+    rows: [
+      ['=CMD()', null, '', '9007199254740993', 'line1\nline2, "quoted"'],
+      ['+1', 'a|b;c', 'x', 7, 'tail'],
+    ],
+    cellMeta: [['s', null, 's', 'b', 's'], ['s', 's', 's', 'n', 's']],
+    truncatedCells: 0,
+  }
+  const page = extractionRange(result, null)
+  assert.deepEqual(Array.from(page.rowIndices), [0, 1])
+  assert.deepEqual(Array.from(page.colIndices), [0, 1, 2, 3, 4])
+  const cell = extractionRange(result, { mode: 'cell', anchor: { row: 0, col: 1 }, focus: { row: 0, col: 1 } })
+  assert.deepEqual(Array.from(cell.rowIndices), [0])
+  assert.deepEqual(Array.from(cell.colIndices), [1])
+  const rect = extractionRange(result, { mode: 'rect', anchor: { row: 1, col: 2 }, focus: { row: 0, col: 1 } })
+  assert.deepEqual(Array.from(rect.rowIndices), [0, 1])
+  assert.deepEqual(Array.from(rect.colIndices), [1, 2])
+  const row = extractionRange(result, { mode: 'row', anchor: { row: 1, col: 0 }, focus: { row: 1, col: 4 } })
+  assert.deepEqual(Array.from(row.rowIndices), [1])
+  assert.equal(row.colIndices.length, 5)
+
+  const csv = formatExtraction(result, 'csv', page, { header: true }).text
+  assert.match(csv, /^code,dup,dup,big,note\r\n/)
+  assert.match(csv, /^'=CMD\(\),,"",9007199254740993,"line1\nline2, ""quoted"""$/m)
+  assert.match(csv, /^'\+1,a\|b;c,x,7,tail$/m)
+  assert.match(formatExtraction(result, 'tsv', page, { header: true }).text, /"line1\nline2, ""quoted"""/)
+  assert.match(formatExtraction(result, 'pipe', cell, { header: false }).text, /^\r\n$/)
+  const noHeader = formatExtraction(result, 'csv', rect, { header: false }).text.trim().split(/\r?\n/)
+  assert.equal(noHeader[0], ',""') // NULL is an empty unquoted field; empty string is explicitly quoted
+  assert.equal(noHeader[1], 'a|b;c,x')
+  const json = JSON.parse(formatExtraction(result, 'json', page, {}).text)
+  assert.deepEqual(json.columns, ['code', 'dup', 'dup', 'big', 'note'])
+  assert.deepEqual(json.rows[0], ['=CMD()', null, '', '9007199254740993', 'line1\nline2, "quoted"'])
+  assert.equal(typeof json.rows[0][3], 'string')
+  const md = formatExtraction(result, 'markdown', cell, { header: false }).text
+  assert.match(md, /^\|  \|/m)
+})
+
+test('SQL extractors quote dialects, skip generated columns, require complete non-null primary keys and reject lossy values or missing metadata', () => {
+  const { plugin } = loadClient()
+  const { formatExtraction, extractionFormatAvailable, extractionRange } = plugin.__test
+  const result = {
+    columns: [{ name: 'id' }, { name: 'id2' }, { name: 'name' }, { name: 'label' }, { name: 'double' }, { name: 'stored' }, { name: 'bin' }],
+    rows: [
+      [1, 2, 'O\'Brien\\shadow\nnext', '', 'doubled', 'computed', '0x00ff [BLOB 2 bytes]'],
+      [3, null, null, 'plain', 'x', 'y', null],
+    ],
+    cellMeta: [['n', 'n', 's', 's', 's', 's', 'a'], ['n', null, null, 's', 's', 's', null]],
+    truncatedCells: 0,
+  }
+  const cols = [{ name: 'id', primaryKey: true }, { name: 'id2', primaryKey: true }, { name: 'name' }, { name: 'label' }, { name: 'double', generated: true }, { name: 'stored', generated: true }, { name: 'bin' }]
+  const range = (row, col, endCol = col, endRow = row) => extractionRange(result, { mode: 'rect', anchor: { row, col }, focus: { row: endRow, col: endCol } })
+  const allCols = range(0, 0, 6, 1)
+  const base = { kind: 'postgres', database: 'db', schema: 'public', table: 't', tableType: 'table', columnsMeta: cols }
+  assert.equal(extractionFormatAvailable(result, 'sqlInsert', allCols, base).ok, false)
+  const insertAvailable = extractionFormatAvailable(result, 'sqlInsert', allCols, { ...base, columnsMeta: cols })
+  assert.equal(insertAvailable.reasonKey, 'extractLossy') // BLOB selected for insert is forbidden
+  const writable = range(0, 0, 3, 1)
+  assert.equal(extractionFormatAvailable(result, 'sqlInsert', writable, base).ok, true)
+  const pgInsert = formatExtraction(result, 'sqlInsert', writable, base).text
+  assert.match(pgInsert, /^INSERT INTO "public"\."t" \("id", "id2", "name", "label"\) VALUES/)
+  assert.match(pgInsert, /O''Brien\\shadow\nnext/) // standard PG string keeps backslash and newline literally
+  assert.match(pgInsert, /\(1, 2, 'O''Brien\\shadow\nnext', ''\)/) // empty string distinct from NULL
+  assert.match(pgInsert, /\(3, NULL, NULL, 'plain'\);/)
+  const mysqlInsert = formatExtraction(result, 'sqlInsert', writable, { ...base, kind: 'mysql', schema: 'db' }).text
+  assert.match(mysqlInsert, /^INSERT INTO `db`\.`t`/)
+  assert.match(mysqlInsert, /CONVERT\(X'4f27427269656e5c736861646f770a6e657874' USING utf8mb4\)/)
+  const sqlite = formatExtraction(result, 'sqlWhere', range(0, 0, 0), { ...base, kind: 'sqlite', schema: 'main' }).text
+  assert.equal(sqlite, '"id" = 1 AND "id2" = 2\n')
+  // Generated columns are skipped from INSERT even when visible/selected.
+  const withGen = formatExtraction(result, 'sqlInsert', range(0, 0, 5, 1), base).text
+  assert.match(withGen, /^INSERT INTO "public"\."t" \("id", "id2", "name", "label"\)/)
+  assert.doesNotMatch(withGen, /"double"|"stored"|computed/)
+  assert.equal(extractionFormatAvailable(result, 'sqlInsert', range(0, 4, 5, 1), base).reasonKey, 'extractGeneratedColumn')
+  // UPDATE needs one row, a complete PK, and never assigns generated columns.
+  const updateRange = extractionRange(result, { mode: 'row', anchor: { row: 0, col: 0 }, focus: { row: 0, col: 6 } })
+  assert.equal(extractionFormatAvailable(result, 'sqlUpdate', updateRange, base).ok, false) // BLOB non-key selected
+  const updateOk = formatExtraction(result, 'sqlUpdate', range(0, 0, 4), base).text
+  assert.match(updateOk, /^UPDATE "public"\."t" SET\n  "name" = 'O''Brien\\shadow\nnext',\n  "label" = ''\nWHERE "id" = 1 AND "id2" = 2;\n$/)
+  // Missing or NULL key values disable UPDATE/WHERE; no unconditional UPDATE is emitted.
+  const rowWithNullKey = extractionRange(result, { mode: 'row', anchor: { row: 1, col: 0 }, focus: { row: 1, col: 6 } })
+  assert.equal(extractionFormatAvailable(result, 'sqlWhere', rowWithNullKey, base).reasonKey, 'extractKeyNull')
+  assert.throws(() => formatExtraction(result, 'sqlUpdate', rowWithNullKey, base), (error) => error.reasonKey === 'extractKeyNull')
+  const noPk = cols.map((column) => ({ ...column, primaryKey: false }))
+  assert.equal(extractionFormatAvailable(result, 'sqlUpdate', range(0, 0, 3), { ...base, columnsMeta: noPk }).reasonKey, 'extractMissingKey')
+  const missingMeta = extractionFormatAvailable(result, 'sqlInsert', range(0, 0, 3), { ...base, columnsMeta: [] })
+  assert.equal(missingMeta.reasonKey, 'extractNoColumnMeta')
+  const hiddenPkResult = { ...result, columns: result.columns.slice(1), rows: result.rows.map((row) => row.slice(1)), cellMeta: result.cellMeta.map((row) => row.slice(1)) }
+  assert.equal(extractionFormatAvailable(hiddenPkResult, 'sqlWhere', extractionRange(hiddenPkResult, null), base).reasonKey, 'extractKeyHidden')
+  assert.equal(extractionFormatAvailable(result, 'sqlInsert', range(0, 0, 3), { ...base, tableType: 'view' }).reasonKey, 'extractNeedBaseTable')
 })

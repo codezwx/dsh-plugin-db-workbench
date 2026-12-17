@@ -672,8 +672,8 @@ test('driver helpers: optional MySQL database, PostgreSQL fallback, deterministi
     { name: 'id', type: 'int unsigned', nullable: 'NO', columnKey: 'PRI' },
     { name: 'note', type: 'varchar(20)', nullable: 'YES', columnKey: '' },
   ]).columns, [
-    { name: 'id', type: 'int unsigned', nullable: false, primaryKey: true },
-    { name: 'note', type: 'varchar(20)', nullable: true, primaryKey: false },
+    { name: 'id', type: 'int unsigned', nullable: false, primaryKey: true, generated: false },
+    { name: 'note', type: 'varchar(20)', nullable: true, primaryKey: false, generated: false },
   ])
   const manyMysqlColumns = mysqlColumnMetadata(Array.from({ length: 513 }, (_, index) => ({ name: 'c' + index, type: 'int', nullable: 'YES', columnKey: '' })))
   assert.equal(manyMysqlColumns.columns.length, 512)
@@ -696,8 +696,8 @@ test('driver helpers: optional MySQL database, PostgreSQL fallback, deterministi
     { name: 'id', type: 'integer', nullable: false },
     { name: 'note', type: 'character varying(20)', nullable: true },
   ]).columns, [
-    { name: 'id', type: 'integer', nullable: false },
-    { name: 'note', type: 'character varying(20)', nullable: true },
+    { name: 'id', type: 'integer', nullable: false, generated: false },
+    { name: 'note', type: 'character varying(20)', nullable: true, generated: false },
   ])
   const manyPgColumns = pgColumnMetadata(Array.from({ length: 513 }, (_, index) => ({ name: 'c' + index, type: 'text', nullable: true })))
   assert.equal(manyPgColumns.columns.length, 512)

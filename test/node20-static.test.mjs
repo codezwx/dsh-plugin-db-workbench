@@ -10,7 +10,7 @@ assert.match(output, /^Syntax OK \(\d+ files\)/)
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
 assert.equal(pkg.name, 'dsh-plugin-db-workbench')
-assert.equal(pkg.version, '0.2.0-dev.2')
+  assert.equal(pkg.version, '0.2.0-dev.3')
 assert.equal(pkg.license, 'MIT')
 assert.equal(pkg.engines.node, '>=24.10.0')
 assert.equal(pkg.engines.dsh, '^0.3.0-rc.3')

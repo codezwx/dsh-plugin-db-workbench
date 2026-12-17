@@ -55,7 +55,9 @@ window.__ModuleLoader__.load({
       objectProcedure: '存储过程',
       groupTables: '表',
       groupViews: '视图',
-      groupRoutines: '存储过程与函数',
+      groupRoutines: '例程',
+      expandGroup: '展开分组 {label}',
+      collapseGroup: '收起分组 {label}',
       'kind.sqlite': 'SQLite',
       'kind.postgres': 'PostgreSQL',
       'kind.mysql': 'MySQL',
@@ -191,6 +193,115 @@ window.__ModuleLoader__.load({
       ddlCopied: '已复制 DDL',
       ddlCopyFailed: '复制失败，请检查剪贴板权限。',
       routineSignatureLabel: '签名：{signature}',
+      actionExportDatabase: '导出整库…',
+      actionImportDatabase: '导入整库…',
+      actionRunSqlScript: '运行 SQL 文件…',
+      'transferOp.export': '导出整库',
+      'transferOp.import': '导入整库',
+      'transferOp.runSql': '运行 SQL 文件',
+      transferTitle: '{operation} · {target}',
+      transferTarget: '明确目标',
+      transferWorkspaceHint: '任务文件与临时文件仅限当前所选 DSH 工作区内的相对路径；不会写到其他目录。',
+      transferOutputPath: '输出文件（工作区相对路径）',
+      transferInputPath: '输入文件（工作区相对路径）',
+      transferTargetPath: '新 SQLite 文件（工作区相对路径，必须不存在）',
+      transferToolsSection: '原生工具路径（可选，留空自动发现）',
+      transferToolAuto: '自动发现 / PATH',
+      transferMysqldumpLabel: 'mysqldump 可执行文件',
+      transferMysqlLabel: 'mysql 可执行文件',
+      transferPgDumpLabel: 'pg_dump 可执行文件',
+      transferPgRestoreLabel: 'pg_restore 可执行文件',
+      transferPsqlLabel: 'psql 可执行文件',
+      transferRiskExport: '导出只读取源数据库；临时文件写完后原子替换成品。请确认输出路径在工作区内，且不要覆盖源数据库文件。',
+      transferRiskImportMysql: '导入会按脚本对当前目标库执行真实写入；脚本可含限定名、DEFINER 等。失败或取消可能已部分执行；禁止 shell/source 等本地命令并关闭 local-infile，不会自动重试。',
+      transferRiskImportPg: '仅恢复到当前明确的现有空库，使用自定义格式 dump 与 pg_restore --exit-on-error --single-transaction；失败或取消不会自动重试。',
+      transferRiskImportSqlite: 'SQLite 整库导入只安全创建当前工作区内不存在的新目标文件，不覆盖源数据库；写入前验证源文件完整性。',
+      transferRiskRunSql: '原生客户端会执行整个 SQL 文件；脚本中的限定名、USE/DELIMITER 等可改变作用语境，数据库账号权限决定可执行范围。失败或取消可能部分提交，不会自动重试。',
+      transferRun: '显式执行',
+      transferRunning: '正在执行原生任务…',
+      transferCancelling: '正在取消…',
+      transferCancel: '取消任务',
+      transferClose: '关闭',
+      transferSuccess: '{op}成功 · 退出码 {code} · {ms} ms',
+      transferFailed: '{op}失败 · 退出码 {code} · {ms} ms',
+      transferCancelled: '已请求取消。导入/脚本可能已部分执行，或临时文件由任务清理；不会自动重试。',
+      transferPartial: '失败或取消时，导入或 SQL 脚本可能已经部分执行/提交；请检查目标数据库状态。',
+      transferOutput: '实际产物',
+      transferExitCode: '退出码',
+      transferLog: '有界日志（已脱敏，不含密码）',
+      transferNoLog: '（无输出）',
+      transferLogTruncated: '日志已达到上限，后续输出未保留。',
+      transferMissingInput: '请填写工作区内的文件相对路径。',
+      'error.TRANSFER_TOOL_NOT_FOUND': '找不到所需原生工具。请在任务窗口填写可执行文件的绝对路径，或将其加入 PATH。',
+      'error.TRANSFER_PATH_INVALID': '文件路径无效或越出当前工作区。',
+      'error.TRANSFER_TARGET_NOT_EMPTY': '目标 PostgreSQL 数据库不是空库，已拒绝恢复。',
+      'error.TRANSFER_TARGET_EXISTS': '目标文件已存在；SQLite 整库导入只创建新文件。',
+      'error.TRANSFER_TOOL_FAILED': '原生工具返回非零退出码。',
+      'error.TRANSFER_CANCELLED': '原生任务已取消。',
+      tableViewLabel: '表数据筛选与列显示',
+      tableWhere: 'WHERE',
+      tableOrderBy: 'ORDER BY',
+      wherePlaceholder: 'WHERE 表达式，例如 state = \'active\'',
+      orderPlaceholder: 'ORDER BY，例如 id DESC, name ASC',
+      applyTableQuery: '应用',
+      resetTableQuery: '清空条件',
+      columnManagerButton: '列 {visible}/{total}',
+      columnManagerTitle: '显示列管理',
+      columnSearchPlaceholder: '搜索列名…',
+      columnSelectFiltered: '全选过滤项',
+      columnClearFiltered: '取消过滤项',
+      columnRestoreDefault: '恢复默认（显示全部）',
+      columnNeedOne: '至少保留一列可见。',
+      columnMetaLoading: '正在读取列信息…',
+      columnMetaUnavailable: '列信息不可用，暂时无法调整显示列。',
+      columnGeneratedDefault: '网格默认显示全部真实列；SQL INSERT/UPDATE 提取会自动跳过数据库生成列，不为它们赋值。',
+      selectCellFilter: '按所选值筛选',
+      selectedCell: '已选：{column}',
+      selectedCellEmpty: '（空字符串）',
+      selectedCellNull: 'NULL',
+      selectedCellUnavailable: '该单元格经过预览或截断，不能用它生成精确筛选。',
+      cellFilterApplied: '已按 {column} 筛选',
+      selectRow: '选择第 {row} 行',
+      tableScopeAll: '未设置 WHERE / ORDER BY · 全部 {count} 列',
+      tableScopeFiltered: '已应用条件 · {count} 列',
+      tableQueryScope: '筛选范围',
+      tableExecutedSql: '实际执行的 SQL',
+      sortColumnHint: '点击按 {name} 排序；Shift+点击追加多列',
+      extractorTitle: '数据提取器',
+      extractorFormatLabel: '提取格式',
+      extractorHeader: '包含表头',
+      extractorCopy: '复制提取结果',
+      extractorExport: '导出文件',
+      extractorScopeLabel: '提取范围',
+      extractorPageRange: '第 {from}–{to} 行 · 全部 {cols} 列（当前页）',
+      extractorRowRange: '第 {row} 行 · 全部 {cols} 列',
+      extractorCellRange: '第 {row} 行 · {column} 列',
+      extractorRectRange: '第 {r1}–{r2} 行 · 第 {c1}–{c2} 列',
+      extractorEmptyPage: '当前页无行 · {cols} 列',
+      extractorCopied: '已复制 {format} 提取结果',
+      extractorDownloaded: '已导出 {format}（{name}）',
+      extractorFailed: '无法生成提取结果：{reason}',
+      extractorJsonLossy: '包含预览或截断值；JSON 导出的是已交付展示值，不能当作无损备份。',
+      extractEmpty: '没有可提取的数据。',
+      extractLossy: '所选内容包含 BLOB、截断文本或无法无损表示的值，SQL 格式已禁用，避免生成错误语句。',
+      extractNeedBaseTable: 'SQL 生成仅支持真实基础表数据；视图与任意查询结果请使用通用格式。',
+      extractMissingKey: '缺少可确认的主键或唯一行标识，已禁用 SQL UPDATE/WHERE，绝不生成无条件 UPDATE。',
+      extractKeyHidden: '主键列已被隐藏或未出现在当前结果中；请显示完整主键后再生成 SQL UPDATE/WHERE。',
+      extractNeedOneRow: 'SQL UPDATE 需要恰好选择一行表数据；请选择单元格或行号。',
+      extractNoSetColumns: '所选列只包含主键，没有可用于 SET 的非键列。',
+      extractUnknownFormat: '不支持的提取格式。',
+      extractNoColumnMeta: '缺少真实列与生成列结构元数据，已禁用 SQL 写类提取；CSV/JSON 等通用格式仍可用。',
+      extractGeneratedColumn: '所选列全部为数据库生成列，没有可写入的普通列。',
+      extractKeyNull: '主键值缺失或为 NULL，无法安全定位唯一行，已禁用 SQL UPDATE/WHERE。',
+      'fmt.csv': 'CSV',
+      'fmt.tsv': 'TSV',
+      'fmt.pipe': '竖线分隔',
+      'fmt.semicolon': '分号分隔',
+      'fmt.json': 'JSON',
+      'fmt.markdown': 'Markdown',
+      'fmt.sqlInsert': 'SQL INSERT',
+      'fmt.sqlUpdate': 'SQL UPDATE',
+      'fmt.sqlWhere': 'SQL WHERE 子句',
       dialogNewTitle: '新增数据源',
       dialogEditTitle: '编辑数据源',
       dialogClose: '关闭',
@@ -326,7 +437,9 @@ window.__ModuleLoader__.load({
       objectProcedure: 'Procedure',
       groupTables: 'Tables',
       groupViews: 'Views',
-      groupRoutines: 'Procedures & functions',
+      groupRoutines: 'Routines',
+      expandGroup: 'Expand group {label}',
+      collapseGroup: 'Collapse group {label}',
       'kind.sqlite': 'SQLite',
       'kind.postgres': 'PostgreSQL',
       'kind.mysql': 'MySQL',
@@ -462,6 +575,115 @@ window.__ModuleLoader__.load({
       ddlCopied: 'DDL copied',
       ddlCopyFailed: 'Copy failed. Check clipboard permission.',
       routineSignatureLabel: 'Signature: {signature}',
+      actionExportDatabase: 'Export database…',
+      actionImportDatabase: 'Import database…',
+      actionRunSqlScript: 'Run SQL file…',
+      'transferOp.export': 'Export database',
+      'transferOp.import': 'Import database',
+      'transferOp.runSql': 'Run SQL file',
+      transferTitle: '{operation} · {target}',
+      transferTarget: 'Explicit target',
+      transferWorkspaceHint: 'Job and temporary files are confined to workspace-relative paths inside the selected DSH workspace; nothing is written elsewhere.',
+      transferOutputPath: 'Output file (workspace-relative path)',
+      transferInputPath: 'Input file (workspace-relative path)',
+      transferTargetPath: 'New SQLite file (workspace-relative, must not exist)',
+      transferToolsSection: 'Native tool paths (optional; blank discovers automatically)',
+      transferToolAuto: 'Auto-discover / PATH',
+      transferMysqldumpLabel: 'mysqldump executable',
+      transferMysqlLabel: 'mysql executable',
+      transferPgDumpLabel: 'pg_dump executable',
+      transferPgRestoreLabel: 'pg_restore executable',
+      transferPsqlLabel: 'psql executable',
+      transferRiskExport: 'Export only reads the source database; output is atomically moved into place after the temporary file completes. Keep the path inside the workspace and never overwrite the source database file.',
+      transferRiskImportMysql: 'Import performs real writes according to the script, which may contain qualified names or DEFINERs. Failure or cancellation may leave partial effects; local shell/source commands and local-infile are disabled, and there is no automatic retry.',
+      transferRiskImportPg: 'Restores only into the current explicit existing empty database using a custom-format dump and pg_restore --exit-on-error --single-transaction; no automatic retry on failure or cancellation.',
+      transferRiskImportSqlite: 'SQLite whole-database import safely creates only a new nonexistent file inside this workspace and never overwrites the source database; source integrity is checked first.',
+      transferRiskRunSql: 'The native client executes the entire SQL file. Qualified names, USE/DELIMITER and similar directives can change its effective context; database account privileges decide what runs. Failure or cancellation may leave partial commits; there is no automatic retry.',
+      transferRun: 'Execute explicitly',
+      transferRunning: 'Running native task…',
+      transferCancelling: 'Cancelling…',
+      transferCancel: 'Cancel task',
+      transferClose: 'Close',
+      transferSuccess: '{op} succeeded · exit code {code} · {ms} ms',
+      transferFailed: '{op} failed · exit code {code} · {ms} ms',
+      transferCancelled: 'Cancellation requested. A partial import/script may have been applied, or task temporary files cleaned up; no automatic retry.',
+      transferPartial: 'A failed or cancelled import or SQL script may have partially executed or committed; inspect the target database.',
+      transferOutput: 'Actual artifact',
+      transferExitCode: 'Exit code',
+      transferLog: 'Bounded, redacted log (no passwords)',
+      transferNoLog: '(no output)',
+      transferLogTruncated: 'The log reached its size limit; later output was not retained.',
+      transferMissingInput: 'Enter a workspace-relative file path.',
+      'error.TRANSFER_TOOL_NOT_FOUND': 'A required native tool could not be found. Enter its absolute executable path in the task dialog or add it to PATH.',
+      'error.TRANSFER_PATH_INVALID': 'The file path is invalid or escapes the selected workspace.',
+      'error.TRANSFER_TARGET_NOT_EMPTY': 'The target PostgreSQL database is not empty; restore was refused.',
+      'error.TRANSFER_TARGET_EXISTS': 'The target file already exists; SQLite whole-database import only creates a new file.',
+      'error.TRANSFER_TOOL_FAILED': 'The native tool returned a non-zero exit code.',
+      'error.TRANSFER_CANCELLED': 'The native task was cancelled.',
+      tableViewLabel: 'Table data filters and column visibility',
+      tableWhere: 'WHERE',
+      tableOrderBy: 'ORDER BY',
+      wherePlaceholder: 'WHERE expression, e.g. state = \'active\'',
+      orderPlaceholder: 'ORDER BY, e.g. id DESC, name ASC',
+      applyTableQuery: 'Apply',
+      resetTableQuery: 'Clear conditions',
+      columnManagerButton: 'Columns {visible}/{total}',
+      columnManagerTitle: 'Column visibility',
+      columnSearchPlaceholder: 'Search column names…',
+      columnSelectFiltered: 'Select filtered',
+      columnClearFiltered: 'Clear filtered',
+      columnRestoreDefault: 'Restore defaults (show all)',
+      columnNeedOne: 'Keep at least one column visible.',
+      columnMetaLoading: 'Reading column metadata…',
+      columnMetaUnavailable: 'Column metadata is unavailable, so visibility cannot be edited yet.',
+      columnGeneratedDefault: 'The grid shows all real columns by default; SQL INSERT/UPDATE extraction skips database-generated columns and never assigns them.',
+      selectCellFilter: 'Filter by selected value',
+      selectedCell: 'Selected: {column}',
+      selectedCellEmpty: '(empty string)',
+      selectedCellNull: 'NULL',
+      selectedCellUnavailable: 'This cell is a preview or clipped value; it cannot be used for an exact filter.',
+      cellFilterApplied: 'Filtered by {column}',
+      selectRow: 'Select row {row}',
+      tableScopeAll: 'No WHERE / ORDER BY · all {count} columns',
+      tableScopeFiltered: 'Conditions applied · {count} columns',
+      tableQueryScope: 'Filter scope',
+      tableExecutedSql: 'Executed SQL',
+      sortColumnHint: 'Click to sort by {name}; Shift+click to append a column',
+      extractorTitle: 'Data extractor',
+      extractorFormatLabel: 'Extractor format',
+      extractorHeader: 'Include header',
+      extractorCopy: 'Copy extracted data',
+      extractorExport: 'Export file',
+      extractorScopeLabel: 'Extraction range',
+      extractorPageRange: 'Rows {from}–{to} · all {cols} columns (current page)',
+      extractorRowRange: 'Row {row} · all {cols} columns',
+      extractorCellRange: 'Row {row} · column {column}',
+      extractorRectRange: 'Rows {r1}–{r2} · columns {c1}–{c2}',
+      extractorEmptyPage: 'No rows on this page · {cols} columns',
+      extractorCopied: 'Copied {format} extraction',
+      extractorDownloaded: 'Exported {format} ({name})',
+      extractorFailed: 'Could not generate extraction: {reason}',
+      extractorJsonLossy: 'Contains preview or clipped values; JSON exports the delivered display values and is not a lossless backup.',
+      extractEmpty: 'There is no data to extract.',
+      extractLossy: 'The selection contains BLOB, clipped text or values that cannot be represented losslessly; SQL formats are disabled to avoid wrong statements.',
+      extractNeedBaseTable: 'SQL generation is available only for real base tables; use generic formats for views and arbitrary query results.',
+      extractMissingKey: 'No confirmed primary key or unique row identifier is available. SQL UPDATE/WHERE is disabled; an unconditional UPDATE is never generated.',
+      extractKeyHidden: 'A primary-key column is hidden or absent from the current result. Show all primary-key columns before generating SQL UPDATE/WHERE.',
+      extractNeedOneRow: 'SQL UPDATE requires exactly one selected table row; select a cell or a row number.',
+      extractNoSetColumns: 'The selected columns contain only key columns, so there is nothing to assign in SET.',
+      extractUnknownFormat: 'Unsupported extractor format.',
+      extractNoColumnMeta: 'Real column and generated-column metadata is unavailable, so SQL write extraction is disabled; generic formats such as CSV/JSON still work.',
+      extractGeneratedColumn: 'All selected columns are database-generated; there is no writable ordinary column.',
+      extractKeyNull: 'A primary-key value is missing or NULL, so the row cannot be identified safely. SQL UPDATE/WHERE is disabled.',
+      'fmt.csv': 'CSV',
+      'fmt.tsv': 'TSV',
+      'fmt.pipe': 'Pipe-delimited',
+      'fmt.semicolon': 'Semicolon-delimited',
+      'fmt.json': 'JSON',
+      'fmt.markdown': 'Markdown',
+      'fmt.sqlInsert': 'SQL INSERT',
+      'fmt.sqlUpdate': 'SQL UPDATE',
+      'fmt.sqlWhere': 'SQL WHERE clause',
       dialogNewTitle: 'Add data source',
       dialogEditTitle: 'Edit data source',
       dialogClose: 'Close',
@@ -591,6 +813,8 @@ window.__ModuleLoader__.load({
       consolesByConn: {},
       activeConsoleByConn: {},
       noticesByConn: {},
+      expandedGroups: {},
+      tableViews: {},
       bottomByConn: {},
       bottomOrder: [],
       catalogOrder: [],
@@ -727,6 +951,214 @@ window.__ModuleLoader__.load({
         if (cells >= maxCells) break
       }
       return { rows: shown, hidden: result.rows.length - shown.length, cells }
+    }
+
+    const EXTRACT_FORMATS = Object.freeze(['csv', 'tsv', 'pipe', 'semicolon', 'json', 'markdown', 'sqlInsert', 'sqlUpdate', 'sqlWhere'])
+
+    function cellKindAt(result, row, col) {
+      const value = result?.cellMeta?.[row]?.[col] ?? result?.cellKinds?.[row]?.[col]
+      return typeof value === 'string' ? value : null
+    }
+
+    function extractionRange(result, selection) {
+      const rowCount = Array.isArray(result?.rows) ? result.rows.length : 0
+      const colCount = Array.isArray(result?.columns) ? result.columns.length : 0
+      const allRows = Array.from({ length: rowCount }, (_, i) => i)
+      const allCols = Array.from({ length: colCount }, (_, i) => i)
+      if (!selection?.anchor || !selection?.focus || rowCount === 0 || colCount === 0) return { rowIndices: allRows, colIndices: allCols, mode: 'page' }
+      const clampRow = (n) => Math.max(0, Math.min(rowCount - 1, Number.isInteger(n) ? n : 0))
+      const clampCol = (n) => Math.max(0, Math.min(colCount - 1, Number.isInteger(n) ? n : 0))
+      const ar = clampRow(selection.anchor.row)
+      const ac = clampCol(selection.anchor.col)
+      const fr = clampRow(selection.focus.row)
+      const fc = clampCol(selection.focus.col)
+      if (selection.mode === 'row') return { rowIndices: [ar], colIndices: allCols, mode: 'row' }
+      if (selection.mode === 'rect') {
+        const r1 = Math.min(ar, fr); const r2 = Math.max(ar, fr); const c1 = Math.min(ac, fc); const c2 = Math.max(ac, fc)
+        return { rowIndices: Array.from({ length: r2 - r1 + 1 }, (_, i) => r1 + i), colIndices: Array.from({ length: c2 - c1 + 1 }, (_, i) => c1 + i), mode: 'rect' }
+      }
+      return { rowIndices: [ar], colIndices: [ac], mode: 'cell' }
+    }
+
+    function dialectQuote(kind, name) {
+      const text = String(name)
+      return kind === 'mysql' ? '`' + text.replace(/`/g, '``') + '`' : '"' + text.replace(/"/g, '""') + '"'
+    }
+
+    function dialectQualified(kind, database, schema, name) {
+      if (kind === 'mysql') return (database ? dialectQuote(kind, database) + '.' : '') + dialectQuote(kind, name)
+      if (kind === 'postgres') return (schema ? dialectQuote(kind, schema) + '.' : '') + dialectQuote(kind, name)
+      return dialectQuote('sqlite', 'main') + '.' + dialectQuote('sqlite', name)
+    }
+
+    function sqlExtractionLiteral(result, row, col, kind) {
+      const value = result.rows[row][col]
+      if (value === null || value === undefined) return 'NULL'
+      const tag = cellKindAt(result, row, col)
+      if (tag === 'a' || tag === 't' || tag === 'x' || tag === 'j') throw { code: 'EXTRACT_DISABLED', reasonKey: 'extractLossy' }
+      if (typeof value === 'string') {
+        if (/^0x[0-9a-f]+(?:…)? \[BLOB \d+ bytes\]$/.test(value)) throw { code: 'EXTRACT_DISABLED', reasonKey: 'extractLossy' }
+        if (!tag && result.truncatedCells > 0 && value.endsWith('…')) throw { code: 'EXTRACT_DISABLED', reasonKey: 'extractLossy' }
+      }
+      if (tag === 'b') {
+        if (!/^[+-]?\d+$/.test(String(value))) throw { code: 'EXTRACT_DISABLED', reasonKey: 'extractLossy' }
+        return String(value)
+      }
+      if (typeof value === 'bigint') return value.toString()
+      if (typeof value === 'number') return Number.isFinite(value) ? String(value) : "'" + String(value).replace(/'/g, "''") + "'"
+      if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE'
+      const text = String(value)
+      const hex = () => {
+        const bytes = new TextEncoder().encode(text)
+        let out = ''
+        for (const byte of bytes) out += byte.toString(16).padStart(2, '0')
+        return out
+      }
+      if (kind === 'mysql') {
+        if (/[\\\u0000-\u001f\u007f]/.test(text)) return "CONVERT(X'" + hex() + "' USING utf8mb4)"
+        return "'" + text.replace(/'/g, "''") + "'"
+      }
+      if (text.includes('\0')) {
+        if (kind === 'sqlite') return "CAST(X'" + hex() + "' AS TEXT)"
+        throw { code: 'EXTRACT_DISABLED', reasonKey: 'extractLossy' }
+      }
+      return "'" + text.replace(/'/g, "''") + "'"
+    }
+
+    function extractionKeyInfo(result, context) {
+      const columnsMeta = Array.isArray(context?.columnsMeta) ? context.columnsMeta : []
+      const primaryKeys = columnsMeta.filter((column) => column && column.primaryKey === true).map((column) => column.name)
+      if (!context?.tableType || context.tableType !== 'table') return { primaryKeys, ok: false, reasonKey: 'extractNeedBaseTable' }
+      if (primaryKeys.length === 0) return { primaryKeys, ok: false, reasonKey: 'extractMissingKey' }
+      const indexByName = new Map(result.columns.map((column, index) => [column.name, index]))
+      if (primaryKeys.some((name) => !indexByName.has(name))) return { primaryKeys, ok: false, reasonKey: 'extractKeyHidden' }
+      return { primaryKeys, indexByName, ok: true }
+    }
+
+    function extractionKeyPredicate(result, row, keyInfo, kind) {
+      return keyInfo.primaryKeys.map((name) => {
+        const col = keyInfo.indexByName.get(name)
+        const value = result.rows[row][col]
+        if (value === null || value === undefined) throw { code: 'EXTRACT_DISABLED', reasonKey: 'extractKeyNull' }
+        const ident = dialectQuote(kind, name)
+        return ident + ' = ' + sqlExtractionLiteral(result, row, col, kind)
+      }).join(' AND ')
+    }
+
+    function extractionFormatAvailable(result, format, range, context) {
+      if (!['sqlInsert', 'sqlUpdate', 'sqlWhere'].includes(format)) return { ok: true }
+      if (!context?.tableType || context.tableType !== 'table') return { ok: false, reasonKey: 'extractNeedBaseTable' }
+      if (range.rowIndices.length === 0 || range.colIndices.length === 0) return { ok: false, reasonKey: 'extractEmpty' }
+      if (!Array.isArray(context.columnsMeta) || context.columnsMeta.length === 0) return { ok: false, reasonKey: 'extractNoColumnMeta' }
+      const generatedNames = new Set(context.columnsMeta.filter((column) => column && column.generated === true).map((column) => column.name))
+      const keyInfo = extractionKeyInfo(result, context)
+      if (format === 'sqlInsert') {
+        const writableCols = range.colIndices.filter((c) => !generatedNames.has(result.columns[c].name))
+        if (writableCols.length === 0) return { ok: false, reasonKey: 'extractGeneratedColumn' }
+        try {
+          for (const r of range.rowIndices) for (const c of writableCols) sqlExtractionLiteral(result, r, c, context.kind)
+          return { ok: true }
+        } catch (error) { return { ok: false, reasonKey: error.reasonKey || 'extractLossy' } }
+      }
+      if (!keyInfo.ok) return { ok: false, reasonKey: keyInfo.reasonKey }
+      if (format === 'sqlUpdate' && range.rowIndices.length !== 1) return { ok: false, reasonKey: 'extractNeedOneRow' }
+      const setIndices = range.colIndices.filter((c) => {
+        const name = result.columns[c].name
+        return !keyInfo.primaryKeys.includes(name) && !generatedNames.has(name)
+      })
+      if (format === 'sqlUpdate' && setIndices.length === 0) {
+        const allGenerated = range.colIndices.every((c) => generatedNames.has(result.columns[c].name))
+        return { ok: false, reasonKey: allGenerated ? 'extractGeneratedColumn' : 'extractNoSetColumns' }
+      }
+      try {
+        for (const r of range.rowIndices) extractionKeyPredicate(result, r, keyInfo, context.kind)
+        if (format === 'sqlUpdate') for (const c of setIndices) sqlExtractionLiteral(result, range.rowIndices[0], c, context.kind)
+        return { ok: true }
+      } catch (error) { return { ok: false, reasonKey: error.reasonKey || 'extractLossy' } }
+    }
+
+    function formatExtraction(result, format, range, context = {}) {
+      const rows = range.rowIndices
+      const cols = range.colIndices
+      const columns = cols.map((index) => result.columns[index])
+      const valueText = (r, c) => {
+        const value = result.rows[r][c]
+        if (value === null || value === undefined) return ''
+        return String(value)
+      }
+      const warnings = []
+      if (format === 'csv' || format === 'tsv' || format === 'pipe' || format === 'semicolon') {
+        const delimiter = format === 'csv' ? ',' : format === 'tsv' ? '\t' : format === 'pipe' ? '|' : ';'
+        const spreadsheet = format !== 'pipe'
+        const field = (text, rawValue, tag, isHeader) => {
+          let value = String(text)
+          if (spreadsheet) {
+            const isNumericBig = tag === 'b'
+            if (!isNumericBig && typeof rawValue !== 'number' && (typeof rawValue === 'string' || typeof rawValue === 'boolean')) value = guardFormulaString(value)
+          }
+          const needsQuote = value.includes(delimiter) || value.includes('"') || /[\r\n]/.test(value) || (!isHeader && rawValue === '' && tag === 's')
+          if (needsQuote) value = '"' + value.replace(/"/g, '""') + '"'
+          return value
+        }
+        const lines = []
+        if (context.header !== false) lines.push(columns.map((column) => field(column.name, column.name, null, true)).join(delimiter))
+        for (const r of rows) lines.push(cols.map((c) => field(valueText(r, c), result.rows[r][c], cellKindAt(result, r, c), false)).join(delimiter))
+        const extension = format === 'csv' ? 'csv' : format === 'tsv' ? 'tsv' : format === 'pipe' ? 'psv' : 'scsv'
+        return { text: lines.join('\r\n') + (lines.length > 0 ? '\r\n' : ''), extension, mime: 'text/plain;charset=utf-8', warnings }
+      }
+      if (format === 'json') {
+        const jsonCell = (r, c) => {
+          const value = result.rows[r][c]
+          const tag = cellKindAt(result, r, c)
+          if (value === null || value === undefined) return 'null'
+          if (tag === 'b') return JSON.stringify(String(value))
+          if (tag === 'a' || tag === 't' || tag === 'x' || tag === 'j') warnings.push(context.t ? context.t('extractJsonLossy') : 'lossy preview')
+          if (typeof value === 'number') return Number.isFinite(value) ? String(value) : JSON.stringify(String(value))
+          if (typeof value === 'boolean') return value ? 'true' : 'false'
+          return JSON.stringify(String(value))
+        }
+        const header = JSON.stringify(columns.map((column) => column.name))
+        const rowValues = rows.map((r) => '[' + cols.map((c) => jsonCell(r, c)).join(',') + ']')
+        return { text: '{"columns":' + header + ',"rows":[' + rowValues.join(',') + ']}', extension: 'json', mime: 'application/json;charset=utf-8', warnings }
+      }
+      if (format === 'markdown') {
+        const escapeMd = (value) => String(value).replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r\n|\r|\n/g, '<br>')
+        const lines = []
+        if (context.header !== false) {
+          lines.push('| ' + columns.map((column) => escapeMd(column.name)).join(' | ') + ' |')
+          lines.push('| ' + columns.map(() => '---').join(' | ') + ' |')
+        }
+        for (const r of rows) lines.push('| ' + cols.map((c) => escapeMd(valueText(r, c))).join(' | ') + ' |')
+        return { text: lines.join('\n') + '\n', extension: 'md', mime: 'text/markdown;charset=utf-8', warnings }
+      }
+      if (['sqlInsert', 'sqlUpdate', 'sqlWhere'].includes(format)) {
+        const available = extractionFormatAvailable(result, format, range, context)
+        if (!available.ok) throw { code: 'EXTRACT_DISABLED', reasonKey: available.reasonKey }
+        const kind = context.kind
+        const quote = (name) => dialectQuote(kind, name)
+        const qualified = dialectQualified(kind, context.database, context.schema, context.table)
+        const generatedNames = new Set((Array.isArray(context.columnsMeta) ? context.columnsMeta : []).filter((column) => column && column.generated === true).map((column) => column.name))
+        const writableCols = cols.filter((c) => !generatedNames.has(result.columns[c].name))
+        if (format === 'sqlInsert') {
+          const names = writableCols.map((c) => result.columns[c].name)
+          const values = rows.map((r) => '  (' + writableCols.map((c) => sqlExtractionLiteral(result, r, c, kind)).join(', ') + ')')
+          return { text: 'INSERT INTO ' + qualified + ' (' + names.map(quote).join(', ') + ') VALUES\n' + values.join(',\n') + ';\n', extension: 'sql', mime: 'application/sql;charset=utf-8', warnings }
+        }
+        const keyInfo = extractionKeyInfo(result, context)
+        const predicates = rows.map((r) => extractionKeyPredicate(result, r, keyInfo, kind))
+        if (format === 'sqlWhere') {
+          const expr = predicates.length === 1 ? predicates[0] : predicates.map((p) => '(' + p + ')').join(' OR ')
+          return { text: expr + '\n', extension: 'sql', mime: 'application/sql;charset=utf-8', warnings }
+        }
+        const setIndices = writableCols.filter((c) => !keyInfo.primaryKeys.includes(result.columns[c].name))
+        const setCols = setIndices.map((c) => result.columns[c].name)
+        const assignments = setCols.map((name) => {
+          const c = setIndices.find((index) => result.columns[index].name === name)
+          return quote(name) + ' = ' + sqlExtractionLiteral(result, rows[0], c, kind)
+        })
+        return { text: 'UPDATE ' + qualified + ' SET\n  ' + assignments.join(',\n  ') + '\nWHERE ' + predicates[0] + ';\n', extension: 'sql', mime: 'application/sql;charset=utf-8', warnings }
+      }
+      throw { code: 'INVALID_OPERATION', reasonKey: 'extractUnknownFormat' }
     }
 
     function safeFilenamePart(value) {
@@ -1007,6 +1439,13 @@ window.__ModuleLoader__.load({
 .dbw-console-tab:hover { color: var(--dbw-text); background: color-mix(in srgb, var(--dbw-bg) 65%, transparent); }
 .dbw-console-tab-active { color: var(--dbw-text); background: var(--dbw-surface); border-color: var(--dbw-line2); font-weight: 600; }
 .dbw-tree-group { padding-top: 5px; padding-bottom: 2px; color: var(--dbw-muted); font-size: 9.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; user-select: none; }
+.dbw-tree-folder { display: flex; align-items: center; gap: 4px; width: 100%; height: 26px; padding-top: 0; padding-bottom: 0; padding-right: 8px; border: 0; border-radius: 5px; background: transparent; color: var(--dbw-text); font: inherit; font-size: 11.5px; line-height: 26px; text-align: left; cursor: pointer; flex: 0 0 auto; }
+.dbw-tree-folder:hover { background: color-mix(in srgb, var(--dbw-brand) 8%, transparent); }
+.dbw-tree-folder:focus-visible { outline: 2px solid color-mix(in srgb, var(--dbw-brand) 68%, transparent); outline-offset: -2px; background: color-mix(in srgb, var(--dbw-brand) 8%, transparent); }
+.dbw-tree-folder > .dbw-tree-chevron { flex: 0 0 auto; }
+.dbw-tree-folder > .dbw-folder-icon { flex: 0 0 auto; color: var(--dbw-brand); opacity: .9; }
+.dbw-tree-folder-label { flex: 0 1 auto; min-width: 0; white-space: nowrap; font-weight: 500; }
+.dbw-tree-folder-count { flex: 0 0 auto; margin-left: 3px; padding: 1px 5px; border-radius: 999px; color: var(--dbw-muted); background: color-mix(in srgb, var(--dbw-muted) 8%, transparent); font-size: 9.5px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .dbw-tree-routine { align-items: center; gap: 2px; }
 .dbw-tree-routine > .dbw-tree-icon { flex: 0 0 auto; margin-left: 2px; }
 .dbw-tree-routine-main { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 4px; border: 0; background: transparent; color: inherit; padding: 0 3px; height: 24px; text-align: left; font: inherit; cursor: pointer; }
@@ -1030,6 +1469,79 @@ window.__ModuleLoader__.load({
 .dbw-ddl-pre { margin: 0; padding: 11px 12px; max-height: 54vh; overflow: auto; border: 1px solid var(--dbw-line); border-radius: 7px; background: var(--dbw-bg); color: var(--dbw-text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.6; white-space: pre; tab-size: 2; user-select: text; }
 .dbw-ddl-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 9px 16px 13px; border-top: 1px solid var(--dbw-line); }
 .dbw-ddl-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.dbw-table-area, .dbw-extractor { border-bottom: 1px solid var(--dbw-line); background: var(--dbw-bg); }
+.dbw-table-area { padding: 6px 9px; display: flex; flex-direction: column; gap: 5px; }
+.dbw-table-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.dbw-table-filter-field { display: inline-flex; align-items: center; gap: 4px; min-width: 0; height: 26px; padding-left: 6px; border: 1px solid var(--dbw-line2); border-radius: 6px; background: var(--dbw-surface); }
+.dbw-table-filter-where { flex: 1 1 230px; }
+.dbw-table-filter-order { flex: 1 1 190px; }
+.dbw-table-filter-field:focus-within { border-color: color-mix(in srgb, var(--dbw-brand) 65%, var(--dbw-line2)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dbw-brand) 12%, transparent); }
+.dbw-filter-tag { flex: none; color: var(--dbw-brand); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9px; font-weight: 700; letter-spacing: .03em; }
+.dbw-filter-input { flex: 1 1 auto; width: 100%; min-width: 0; height: 24px; padding: 0 6px 0 2px; border: 0; outline: none; background: transparent; color: var(--dbw-text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; }
+.dbw-filter-input::placeholder { color: var(--dbw-muted); opacity: .82; }
+.dbw-selected-cell-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dbw-muted); font-size: 10px; }
+.dbw-table-scope { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 7px; color: var(--dbw-muted); font-size: 10px; min-width: 0; }
+.dbw-scope-label { flex: none; font-weight: 650; color: var(--dbw-text); opacity: .78; }
+.dbw-table-scope code { min-width: 0; overflow-wrap: anywhere; padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, var(--dbw-brand) 7%, var(--dbw-bg)); color: var(--dbw-text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9.5px; }
+.dbw-scope-count { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; }
+.dbw-executed-sql summary { cursor: pointer; color: var(--dbw-muted); font-size: 10px; user-select: none; }
+.dbw-executed-sql summary:hover { color: var(--dbw-text); }
+.dbw-executed-sql pre { margin: 4px 0 0; padding: 6px 8px; max-height: 120px; overflow: auto; border: 1px solid var(--dbw-line); border-radius: 5px; background: var(--dbw-surface); color: var(--dbw-text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dbw-column-manager { margin-top: 2px; padding: 7px; border: 1px solid var(--dbw-line2); border-radius: 7px; background: var(--dbw-surface); }
+.dbw-column-manager-head { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-bottom: 6px; }
+.dbw-column-search { flex: 1 1 135px; min-width: 0; height: 25px; padding: 0 7px; border: 1px solid var(--dbw-line2); border-radius: 5px; background: var(--dbw-bg); color: var(--dbw-text); font: inherit; font-size: 10.5px; }
+.dbw-column-manager-actions { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.dbw-column-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 1px 8px; max-height: 148px; overflow: auto; padding-top: 4px; border-top: 1px solid var(--dbw-line); }
+.dbw-column-item { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 3px 2px; border-radius: 4px; color: var(--dbw-text); font-size: 10.5px; cursor: pointer; }
+.dbw-column-item:hover { background: color-mix(in srgb, var(--dbw-brand) 7%, transparent); }
+.dbw-column-item input { flex: none; margin: 0; accent-color: var(--dbw-brand); }
+.dbw-column-item-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dbw-column-item-key { flex: none; color: var(--dbw-warn); display: inline-flex; }
+.dbw-column-item-type { flex: none; margin-left: auto; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dbw-muted); font-size: 9px; }
+.dbw-col-head-btn { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 650; cursor: pointer; }
+.dbw-col-head-btn:hover { color: var(--dbw-brand); }
+.dbw-sort-arrow { flex: none; color: var(--dbw-brand); font-size: 8px; line-height: 1; }
+.dbw-row-pick { min-width: 24px; width: 100%; height: 100%; padding: 0 2px; border: 0; background: transparent; color: var(--dbw-muted); font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
+.dbw-row-pick:hover, .dbw-row-pick[aria-pressed="true"] { color: var(--dbw-brand); font-weight: 700; }
+.dbw-grid td[data-dbw-row] { cursor: cell; }
+.dbw-grid td.dbw-cell-selected { background: color-mix(in srgb, var(--dbw-brand) 15%, transparent) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dbw-brand) 55%, transparent); }
+.dbw-grid tr.dbw-row-selected td { background: color-mix(in srgb, var(--dbw-brand) 10%, transparent); }
+.dbw-extractor { padding: 5px 9px; display: flex; flex-direction: column; gap: 4px; }
+.dbw-extractor-bar { display: flex; align-items: center; gap: 5px; }
+.dbw-extractor-panel { padding: 8px; margin-top: 2px; border: 1px solid var(--dbw-line2); border-radius: 7px; background: var(--dbw-surface); display: flex; flex-direction: column; gap: 7px; }
+.dbw-extractor-grid { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 12px; }
+.dbw-extractor-field { display: inline-flex; align-items: center; gap: 5px; color: var(--dbw-muted); font-size: 10.5px; }
+.dbw-extractor-field .dbw-select { height: 26px; font-size: 10.5px; max-width: 230px; }
+.dbw-extractor-check { display: inline-flex; align-items: center; gap: 4px; color: var(--dbw-text); font-size: 10.5px; cursor: pointer; }
+.dbw-extractor-check input { margin: 0; accent-color: var(--dbw-brand); }
+.dbw-extractor-check input:disabled + span { opacity: .45; }
+.dbw-extractor-scope { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 7px; color: var(--dbw-muted); font-size: 10px; }
+.dbw-extractor-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.dbw-extractor-status { overflow-wrap: anywhere; }
+.dbw-chevron-down { transform: rotate(90deg); }
+.dbw-transfer-modal { width: min(720px, calc(100vw - 24px)); max-height: min(90vh, 800px); display: flex; flex-direction: column; }
+.dbw-transfer-heading { min-width: 0; }
+.dbw-transfer-body { padding: 0 16px 10px 55px; overflow: auto; display: flex; flex-direction: column; gap: 9px; }
+.dbw-transfer-target { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; }
+.dbw-transfer-engine-pill { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--dbw-brand) 10%, transparent); color: var(--dbw-brand); font-size: 9.5px; font-weight: 650; }
+.dbw-transfer-risk { font-size: 10.5px; line-height: 1.5; }
+.dbw-transfer-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 7px 10px; }
+.dbw-transfer-field { min-width: 0; }
+.dbw-transfer-field .dbw-input { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; }
+.dbw-transfer-tools { padding-top: 3px; }
+.dbw-transfer-section-title { margin-bottom: 5px; color: var(--dbw-muted); font-size: 10px; font-weight: 650; }
+.dbw-transfer-running { display: flex; align-items: center; gap: 7px; padding: 8px 10px; border: 1px solid var(--dbw-line2); border-radius: 7px; background: var(--dbw-surface); color: var(--dbw-text); font-size: 11px; }
+.dbw-transfer-result { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--dbw-line2); border-radius: 7px; background: var(--dbw-surface); min-width: 0; }
+.dbw-transfer-result.dbw-transfer-success { border-color: color-mix(in srgb, var(--dbw-brand) 45%, var(--dbw-line2)); }
+.dbw-transfer-result.dbw-transfer-error, .dbw-transfer-result.dbw-transfer-cancelled { border-color: color-mix(in srgb, var(--dbw-error) 45%, var(--dbw-line2)); }
+.dbw-transfer-result-title { display: flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 650; }
+.dbw-transfer-success .dbw-transfer-result-title { color: var(--dbw-brand); }
+.dbw-transfer-error .dbw-transfer-result-title, .dbw-transfer-cancelled .dbw-transfer-result-title { color: var(--dbw-error); }
+.dbw-transfer-artifact { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 10.5px; }
+.dbw-transfer-artifact code { padding: 2px 5px; border-radius: 4px; background: var(--dbw-bg); overflow-wrap: anywhere; }
+.dbw-transfer-log-title { color: var(--dbw-muted); font-size: 10px; font-weight: 600; }
+.dbw-transfer-log { margin: 0; max-height: 170px; overflow: auto; padding: 7px 8px; border: 1px solid var(--dbw-line); border-radius: 5px; background: var(--dbw-bg); color: var(--dbw-text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dbw-transfer-foot { display: flex; justify-content: flex-end; gap: 6px; padding: 10px 16px; border-top: 1px solid var(--dbw-line); background: color-mix(in srgb, var(--dbw-surface) 60%, transparent); }
 
 @media (max-width: 900px) {
   .dbw-body { grid-template-columns: minmax(190px, 218px) minmax(0, 1fr); }
@@ -1124,6 +1636,11 @@ window.__ModuleLoader__.load({
           break
         case 'chevron':
           body = h('path', { d: 'M9 6l6 6-6 6' })
+          break
+        case 'folder':
+          body = h(Fragment, null,
+            h('path', { d: 'M3 7.2A1.7 1.7 0 0 1 4.7 5.5h4.2l1.8 2h7.6A1.7 1.7 0 0 1 20 9.2v8.3a1.7 1.7 0 0 1-1.7 1.7H4.7A1.7 1.7 0 0 1 3 17.5V7.2z' }),
+            h('path', { d: 'M3 9.5h17' }))
           break
         case 'table':
           body = h(Fragment, null,
@@ -1558,8 +2075,24 @@ window.__ModuleLoader__.load({
 
     // ---- Result grid and pane ------------------------------------------------
 
-    function ResultGrid({ t, result }) {
+    function ResultGrid({ t, result, selection = null, onSelectCell, onSelectRow, onSortColumn, sortDirectionFor, onCopySelected }) {
       const grid = limitGridRows(result)
+      const draggingRef = useRef(false)
+      useEffect(() => {
+        const stop = () => { draggingRef.current = false }
+        window.addEventListener('mouseup', stop)
+        return () => window.removeEventListener('mouseup', stop)
+      }, [])
+      const isSelected = (row, col) => {
+        if (!selection || !selection.anchor || !selection.focus) return false
+        const ar = selection.anchor.row
+        const ac = selection.anchor.col
+        const fr = selection.focus.row
+        const fc = selection.focus.col
+        if (selection.mode === 'row') return row === ar
+        if (selection.mode === 'rect') return row >= Math.min(ar, fr) && row <= Math.max(ar, fr) && col >= Math.min(ac, fc) && col <= Math.max(ac, fc)
+        return row === ar && col === ac
+      }
       const notes = []
       if (result.source === 'query' && result.rowTruncated) notes.push(t('truncatedRows', { count: result.rowCount }))
       if (result.byteTruncated) notes.push(t('truncatedBytes'))
@@ -1568,27 +2101,60 @@ window.__ModuleLoader__.load({
       const hasColumns = result.columns.length > 0
       const header = hasColumns ? h('thead', null, h('tr', null,
         h('th', { className: 'dbw-rownum', scope: 'col', title: t('rowNumber') }, '#'),
-        result.columns.map((column, index) => h('th', {
-          key: index + ':' + column.name, scope: 'col', title: column.name,
-        }, column.name)))) : null
-      const bodyRows = grid.rows.map((row, rowIndex) => h('tr', { key: rowIndex },
-        h('td', { className: 'dbw-rownum' }, String(result.offset !== undefined ? result.offset + rowIndex + 1 : rowIndex + 1)),
+        result.columns.map((column, index) => {
+          const direction = sortDirectionFor?.(column.name) || null
+          return h('th', {
+            key: index + ':' + column.name, scope: 'col', title: column.name,
+            'aria-sort': direction === 'ASC' ? 'ascending' : direction === 'DESC' ? 'descending' : 'none',
+          }, onSortColumn ? h('button', {
+            type: 'button', className: 'dbw-col-head-btn', 'data-dbw-sort-col': index, title: t('sortColumnHint', { name: column.name }),
+            onClick: (event) => onSortColumn(column.name, event.shiftKey),
+          }, h('span', null, column.name), direction ? h('span', { className: 'dbw-sort-arrow', 'aria-hidden': 'true' }, direction === 'ASC' ? '▲' : '▼') : null) : column.name)
+        }))) : null
+      const bodyRows = grid.rows.map((row, rowIndex) => h('tr', { key: rowIndex, className: selection && selection.mode === 'row' && selection.anchor.row === rowIndex ? 'dbw-row-selected' : undefined },
+        h('td', { className: 'dbw-rownum' }, h('button', {
+          type: 'button', className: 'dbw-row-pick', title: t('selectRow', { row: rowIndex + 1 }),
+          'aria-label': t('selectRow', { row: rowIndex + 1 }), 'aria-pressed': Boolean(selection && selection.mode === 'row' && selection.anchor.row === rowIndex),
+          onClick: (event) => onSelectRow?.(rowIndex, { shift: event.shiftKey }),
+        }, String(result.offset !== undefined ? result.offset + rowIndex + 1 : rowIndex + 1))),
         row.map((value, columnIndex) => {
+          const selected = isSelected(rowIndex, columnIndex)
+          const pointer = {
+            className: (value === null || value === undefined ? 'dbw-cell-null' : value === '' ? undefined : typeof value === 'number' ? 'dbw-cell-number' : typeof value === 'boolean' ? 'dbw-cell-boolean' : undefined)
+              ? [(value === null || value === undefined ? 'dbw-cell-null' : value === '' ? '' : typeof value === 'number' ? 'dbw-cell-number' : 'dbw-cell-boolean'), selected ? 'dbw-cell-selected' : ''].filter(Boolean).join(' ')
+              : selected ? 'dbw-cell-selected' : undefined,
+            'data-dbw-row': rowIndex, 'data-dbw-col': columnIndex, 'aria-selected': selected,
+            onMouseDown: (event) => {
+              if (event.button !== 0) return
+              draggingRef.current = true
+              onSelectCell?.(rowIndex, columnIndex, { shift: event.shiftKey, extend: false })
+            },
+            onMouseEnter: (event) => {
+              if (draggingRef.current && event.buttons === 1) onSelectCell?.(rowIndex, columnIndex, { extend: true })
+            },
+          }
           if (value === null || value === undefined) {
-            return h('td', { key: columnIndex, className: 'dbw-cell-null', title: t('nullValue') },
+            return h('td', { key: columnIndex, ...pointer, title: t('nullValue') },
               h('span', { className: 'dbw-null-pill' }, t('nullValue')))
           }
           if (value === '') {
-            return h('td', { key: columnIndex, title: t('emptyString') },
+            return h('td', { key: columnIndex, ...pointer, title: t('emptyString') },
               h('span', { className: 'dbw-empty-cell', 'aria-label': t('emptyString') }, '""'))
           }
-          const className = typeof value === 'number' ? 'dbw-cell-number' : typeof value === 'boolean' ? 'dbw-cell-boolean' : undefined
-          return h('td', { key: columnIndex, className, title: cellTitle(value) }, cellText(value))
+          return h('td', { key: columnIndex, ...pointer, title: cellTitle(value) }, cellText(value))
         })))
       const emptyText = result.source === 'table' ? t('resultEmptyTable') : t('resultNoRows')
       const content = hasColumns
         ? h(Fragment, null,
-          h('div', { className: 'dbw-grid-wrap' },
+          h('div', {
+            className: 'dbw-grid-wrap', tabIndex: 0, 'data-dbw-grid-wrap': 'true',
+            onKeyDown: (event) => {
+              if ((event.ctrlKey || event.metaKey) && !event.altKey && String(event.key).toLowerCase() === 'c' && selection && typeof onCopySelected === 'function') {
+                event.preventDefault()
+                onCopySelected()
+              }
+            },
+          },
             h('table', { className: 'dbw-grid', 'aria-label': t('gridLabel') }, header, grid.rows.length > 0 ? h('tbody', null, bodyRows) : null)),
           grid.rows.length === 0 ? h('div', { className: 'dbw-grid-foot' }, emptyText) : null)
         : h('div', { className: 'dbw-empty-result' },
@@ -1599,7 +2165,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dbw-result-body', 'aria-busy': 'false' }, content))
     }
 
-    function ResultPane({ t, bottom, connection, copyState, onRetryTable, onPrevPage, onNextPage, onCopy, onExport }) {
+    function ResultPane({ t, bottom, connection, copyState, onRetryTable, onPrevPage, onNextPage, onCopy, onExport, resultToolbar, gridSelection, onSelectCell, onSelectRow, onSortColumn, sortDirectionFor, onCopySelected }) {
       const status = bottom?.status || null
       const source = bottom?.source || 'query'
       const result = bottom?.result || null
@@ -1647,16 +2213,6 @@ window.__ModuleLoader__.load({
             onClick: onNextPage,
           }, t('pagerNext'))))
       }
-      if (status === 'success' && result && result.columns.length > 0) {
-        actions.push(h('button', {
-          key: 'copy', type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', onClick: onCopy,
-          title: t('copy'),
-        }, h(Icon, { name: 'copy', size: 13 }), t('copy')))
-        actions.push(h('button', {
-          key: 'csv', type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', onClick: onExport,
-          title: t('exportCsv'),
-        }, h(Icon, { name: 'download', size: 13 }), t('exportCsv')))
-      }
       if (copyState) {
         actions.push(h('span', {
           key: 'copy-state', className: 'dbw-copy-status' + (copyState.ok ? '' : ' dbw-copy-error'), role: 'status', 'aria-live': 'polite',
@@ -1695,7 +2251,7 @@ window.__ModuleLoader__.load({
               ? h('div', { className: 'dbw-hint' }, t('resultResultSets', { count: result.resultSetCount }))
               : null,
             h('div', { className: 'dbw-hint' }, t('writeSuccessHint')))
-          : h(ResultGrid, { t, result })
+          : h(ResultGrid, { t, result, selection: gridSelection, onSelectCell, onSelectRow, onSortColumn, sortDirectionFor, onCopySelected })
       } else {
         body = h('div', { className: 'dbw-empty-result' },
           h('span', { className: 'dbw-empty-art' }, h(WorkbenchGlyph, { size: 46 })),
@@ -1710,6 +2266,7 @@ window.__ModuleLoader__.load({
             subtitle ? h('span', { className: 'dbw-result-sub', title: subtitle }, subtitle) : null),
           stats.length > 0 ? h('div', { className: 'dbw-result-stats' }, stats) : null,
           actions.length > 0 ? h('div', { className: 'dbw-result-actions' }, actions) : null),
+        resultToolbar || null,
         body)
     }
 
@@ -2282,6 +2839,7 @@ window.__ModuleLoader__.load({
       const {
         t, connections, connectionStatus, connectionsError, selectedId, catalogs, metadata,
         selectedDatabaseByConn, selectedSchemaByConn, expandedKeys, activeTable,
+        expandedGroups, onToggleGroup,
         onRetryConnections, onAdd, onToggleRoot, onToggleKey, onRetryCatalog, onRetryMeta,
         onSelectDatabase, onSelectSchema, onOpenTable, onOpenRoutine, onContextMenu,
       } = props
@@ -2363,10 +2921,19 @@ window.__ModuleLoader__.load({
         const routines = Array.isArray(objEntry.routines) ? objEntry.routines : []
         const pushGroup = (groupKey, label, items, renderItem) => {
           if (items.length === 0) return
-          out.push(h('div', {
+          const stateKey = connection.id + '\u0000' + dbName + '\u0000' + schemaName + '\u0000' + groupKey
+          const groupExpanded = Boolean(expandedGroups?.[stateKey])
+          out.push(h('button', {
             key: 'group-' + groupKey + '-' + connection.id + '\u0000' + dbName + '\u0000' + schemaName,
-            className: 'dbw-tree-group', style: { paddingLeft: String(rowPad + 4) + 'px' }, role: 'presentation',
-          }, label + ' (' + String(items.length) + ')'))
+            type: 'button', className: 'dbw-tree-folder', style: { paddingLeft: String(rowPad + 4) + 'px' },
+            'aria-expanded': groupExpanded, 'aria-label': t(groupExpanded ? 'collapseGroup' : 'expandGroup', { label }),
+            'data-dbw-group': stateKey, 'data-dbw-group-kind': groupKey,
+            onClick: () => onToggleGroup(stateKey),
+          }, h(Icon, { name: 'chevron', size: 12, className: 'dbw-tree-chevron' + (groupExpanded ? ' dbw-open' : '') }),
+          h(Icon, { name: 'folder', size: 14, className: 'dbw-folder-icon' }),
+          h('span', { className: 'dbw-tree-folder-label' }, label),
+          h('span', { className: 'dbw-tree-folder-count' }, String(items.length))))
+          if (!groupExpanded) return
           for (const item of items) renderItem(item)
         }
         const renderTable = (table) => {
@@ -2376,7 +2943,7 @@ window.__ModuleLoader__.load({
           const isView = table.type === 'view' || table.type === 'materialized_view'
           out.push(h('div', {
             key: 'dbtable-row-' + connection.id + '\u0000' + dbName + '\u0000' + schemaName + '\u0000' + table.type + '\u0000' + table.name,
-            className: 'dbw-tree-row dbw-tree-object' + (tableActive ? ' dbw-tree-active' : ''), style: { paddingLeft: String(rowPad) + 'px' },
+            className: 'dbw-tree-row dbw-tree-object' + (tableActive ? ' dbw-tree-active' : ''), style: { paddingLeft: String(rowPad + 12) + 'px' },
             'data-dbw-object-type': table.type,
             onContextMenu: (event) => onContextMenu(event, { kind: 'table', connection, database: dbName, schema: schemaName, table }),
           },
@@ -2400,8 +2967,8 @@ window.__ModuleLoader__.load({
             loadingKey: 'columnsLoading', failedKey: 'columnsFailed', emptyKey: 'db-col-empty-' + tableKey, emptyText: 'columnsEmpty',
             retry: () => onRetryMeta(connection, 'columns', dbName, schemaName, table.name), allowEmpty: true,
           })
-          out.push(...colStates.map((node, index) => node ? Object.assign({}, node, { key: (node.key || 'meta') + '-' + tableKey + '-' + index, props: { ...node.props, style: { ...(node.props.style || {}), paddingLeft: String(colPad) + 'px' } } }) : null))
-          if (colEntry?.status === 'ready') out.push(...renderColumnNodes(tableKey, colEntry.items, rowPad))
+          out.push(...colStates.map((node, index) => node ? Object.assign({}, node, { key: (node.key || 'meta') + '-' + tableKey + '-' + index, props: { ...node.props, style: { ...(node.props.style || {}), paddingLeft: String(colPad + 12) + 'px' } } }) : null))
+          if (colEntry?.status === 'ready') out.push(...renderColumnNodes(tableKey, colEntry.items, rowPad + 12))
         }
         pushGroup('tables', t('groupTables'), tables, renderTable)
         pushGroup('views', t('groupViews'), views, renderTable)
@@ -2410,7 +2977,7 @@ window.__ModuleLoader__.load({
           const typeKey = routine.type === 'procedure' ? 'objectProcedure' : 'objectFunction'
           out.push(h('div', {
             key: 'dbroutine-row-' + connection.id + '\u0000' + dbName + '\u0000' + schemaName + '\u0000' + routine.type + '\u0000' + identity,
-            className: 'dbw-tree-row dbw-tree-routine', style: { paddingLeft: String(rowPad) + 'px' }, 'data-dbw-object-type': routine.type,
+            className: 'dbw-tree-row dbw-tree-routine', style: { paddingLeft: String(rowPad + 12) + 'px' }, 'data-dbw-object-type': routine.type,
             onContextMenu: (event) => onContextMenu(event, { kind: 'routine', connection, database: dbName, schema: schemaName, routine }),
           },
           h('span', { className: 'dbw-tree-icon' }, h(Icon, { name: 'code', size: 13 })),
@@ -2498,12 +3065,31 @@ window.__ModuleLoader__.load({
               h('span', { className: 'dbw-tree-label' }, schema.name),
               h('span', { className: 'dbw-tree-count' }, String(schema.tables.length)))))
             if (!schemaExpanded) continue
-            for (const table of schema.tables) {
+            const sqliteGroups = [
+              { groupKey: 'tables', label: t('groupTables'), items: schema.tables.filter((table) => table.type !== 'view') },
+              { groupKey: 'views', label: t('groupViews'), items: schema.tables.filter((table) => table.type === 'view') },
+            ]
+            for (const group of sqliteGroups) {
+              if (group.items.length === 0) continue
+              const groupStateKey = connection.id + '\u0000main\u0000' + schema.name + '\u0000' + group.groupKey
+              const groupExpanded = Boolean(expandedGroups?.[groupStateKey])
+              nodes.push(h('button', {
+                key: 'sqlite-group-' + connection.id + '-' + schema.name + '-' + group.groupKey, type: 'button',
+                className: 'dbw-tree-folder', style: { paddingLeft: '32px' }, 'aria-expanded': groupExpanded,
+                'aria-label': t(groupExpanded ? 'collapseGroup' : 'expandGroup', { label: group.label }),
+                'data-dbw-group': groupStateKey, 'data-dbw-group-kind': group.groupKey,
+                onClick: () => onToggleGroup(groupStateKey),
+              }, h(Icon, { name: 'chevron', size: 12, className: 'dbw-tree-chevron' + (groupExpanded ? ' dbw-open' : '') }),
+              h(Icon, { name: 'folder', size: 14, className: 'dbw-folder-icon' }),
+              h('span', { className: 'dbw-tree-folder-label' }, group.label),
+              h('span', { className: 'dbw-tree-folder-count' }, String(group.items.length))))
+              if (!groupExpanded) continue
+              for (const table of group.items) {
               const tableKey = connection.id + '\u0000table\u0000' + schema.name + '\u0000' + table.name
               const columnsExpanded = expandedKeys.has(tableKey)
               const tableActive = Boolean(activeTable && activeTable.connId === connection.id && activeTable.schema === schema.name && activeTable.table === table.name)
               nodes.push(h('div', {
-                key: 'table-row-' + tableKey, className: 'dbw-tree-row' + (tableActive ? ' dbw-tree-active' : ''), style: { paddingLeft: '31px' },
+                key: 'table-row-' + tableKey, className: 'dbw-tree-row' + (tableActive ? ' dbw-tree-active' : ''), style: { paddingLeft: '44px' },
                 onContextMenu: (event) => onContextMenu(event, { kind: 'table', connection, database: null, schema: schema.name, table }),
               },
               h('button', {
@@ -2518,7 +3104,8 @@ window.__ModuleLoader__.load({
               },
               h('span', { className: 'dbw-tree-icon' }, h(Icon, { name: table.type === 'view' ? 'view' : 'table', size: 13 })),
               h('span', { className: 'dbw-tree-label' }, table.name))))
-              if (columnsExpanded) nodes.push(...renderColumnNodes(tableKey, table.columns, 31))
+              if (columnsExpanded) nodes.push(...renderColumnNodes(tableKey, table.columns, 43))
+              }
             }
           }
           continue
@@ -2668,6 +3255,27 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'dbw-tree-scroll', role: 'navigation', 'aria-label': t('treeLabel') }, h('div', { className: 'dbw-tree' }, nodes))
     }
 
+    function tableViewKeyFor(connId, database, schema, table) {
+      return [connId || '', database || '', schema || '', table || ''].join('\u0000')
+    }
+
+    function emptyTableView() {
+      return { where: '', orderBy: '', hiddenColumns: [], columnSearch: '', includeGenerated: true }
+    }
+
+    function tableColumnsFor(connection, database, schema, table) {
+      if (!connection || !table) return []
+      if (connection.kind === 'sqlite') {
+        const data = getSnapshot().catalogs[connection.id]?.data
+        const schemas = Array.isArray(data?.schemas) ? data.schemas : []
+        const owner = schemas.find((entry) => entry.name === schema) || schemas[0]
+        const found = owner && Array.isArray(owner.tables) ? owner.tables.find((entry) => entry.name === table) : null
+        return Array.isArray(found?.columns) ? found.columns.filter((column) => column && typeof column.name === 'string') : []
+      }
+      const entry = getSnapshot().metadata[columnsKey(connection.id, database, schema, table)]
+      return entry?.status === 'ready' && Array.isArray(entry.items) ? entry.items.filter((column) => column && typeof column.name === 'string') : []
+    }
+
     function ObjectContextMenu({ t, menu, onClose }) {
       const ref = useRef(null)
       const [placement, setPlacement] = useState({ left: menu?.x || 8, top: menu?.y || 8 })
@@ -2747,10 +3355,20 @@ window.__ModuleLoader__.load({
       const [contextMenu, setContextMenu] = useState(null)
       const [ddlDialog, setDdlDialog] = useState(null)
       const [ddlCopyState, setDdlCopyState] = useState(null)
+      const [gridSelection, setGridSelection] = useState(null)
+      const [columnsManagerOpen, setColumnsManagerOpen] = useState(false)
+      const [extractorOpen, setExtractorOpen] = useState(false)
+      const [extractorFormat, setExtractorFormat] = useState('csv')
+      const [extractorHeader, setExtractorHeader] = useState(true)
+      const [extractorState, setExtractorState] = useState(null)
+      const [transferDialog, setTransferDialog] = useState(null)
+      const tableFilterListId = useId()
       const editorRef = useRef(null)
       const editorHostRef = useRef(null)
       const fileInputRef = useRef(null)
       const ddlSeqRef = useRef(0)
+      const gridResultSeqRef = useRef(0)
+      const transferAbortRef = useRef(null)
       const pendingFileContextRef = useRef(null)
 
       const workspaceId = state.workspaceId
@@ -2762,6 +3380,10 @@ window.__ModuleLoader__.load({
       const activeConnection = connections.find((connection) => connection.id === selectedId) || null
       const activeBottom = activeConnection ? state.bottomByConn[selectedId] || null : null
       const activeTable = activeBottom?.source === 'table' && activeBottom?.meta ? { connId: selectedId, ...activeBottom.meta } : null
+      const activeTableViewKey = activeTable ? tableViewKeyFor(selectedId, activeTable.database, activeTable.schema, activeTable.table) : null
+      const activeTableView = activeTableViewKey ? { ...emptyTableView(), ...(state.tableViews?.[activeTableViewKey] || {}) } : emptyTableView()
+      const activeTableColumns = activeTable ? tableColumnsFor(activeConnection, activeTable.database, activeTable.schema, activeTable.table) : []
+      const activeTableIsView = ['view', 'materialized_view', 'foreign_table'].includes(activeTable?.tableType)
       const activeCatalog = selectedId ? state.catalogs[selectedId] || null : null
       const storedConsoles = activeConnection ? (state.consolesByConn || {})[selectedId] || null : null
       const consoleTabs = activeConnection
@@ -2797,6 +3419,20 @@ window.__ModuleLoader__.load({
       const selectedContextKey = [workspaceId || '', selectedId || '', activeConnection?.kind || '', activeDatabase || '', activeSchema || ''].join('\u0001')
       useEffect(() => { setCompletionError(null) }, [selectedContextKey])
       useEffect(() => { setContextMenu(null) }, [workspaceId, selectedId])
+      const gridResultKey = activeBottom
+        ? [selectedId || '', activeBottom.source || '', activeBottom.meta?.database || '', activeBottom.meta?.schema || '', activeBottom.meta?.table || activeBottom.sqlExecuted || '', activeBottom.status === 'loading' ? 'loading' : 'settled', activeBottom.resultId || ''].join('\u0000')
+        : null
+      const objectContextKey = [workspaceId || '', selectedId || '', activeBottom?.source || '', activeBottom?.meta?.database || '', activeBottom?.meta?.schema || '', activeBottom?.meta?.table || ''].join('\u0000')
+      useEffect(() => {
+        setGridSelection(null)
+        setExtractorState(null)
+      }, [gridResultKey])
+      useEffect(() => {
+        setColumnsManagerOpen(false)
+        setExtractorOpen(false)
+        setExtractorState(null)
+      }, [objectContextKey])
+      useEffect(() => () => { try { transferAbortRef.current?.abort() } catch {} }, [])
 
       useEffect(() => {
         const current = getSnapshot().workspaceId
@@ -2901,26 +3537,51 @@ window.__ModuleLoader__.load({
         enterWorkspaceShared(id)
       }
 
-      async function loadTable(connId, wsId, database, schemaName, tableName, tableType, offset, limit, trail) {
+      async function loadTable(connId, wsId, database, schemaName, tableName, tableType, offset, limit, trail, viewOverride) {
         if (getSnapshot().workspaceId !== wsId) return
         const connection = (getSnapshot().connectionsByWorkspace[wsId]?.items || []).find((entry) => entry.id === connId)
         if (!connection) return
+        const viewKey = tableViewKeyFor(connId, database, schemaName, tableName)
+        const view = viewOverride || getSnapshot().tableViews?.[viewKey] || { where: '', orderBy: '', hiddenColumns: [] }
+        const where = typeof view.where === 'string' ? view.where.trim() : ''
+        const orderBy = typeof view.orderBy === 'string' ? view.orderBy.trim() : ''
+        const hidden = new Set((Array.isArray(view.hiddenColumns) ? view.hiddenColumns : []).filter((name) => typeof name === 'string'))
+        const viewState = { ...emptyTableView(), ...view, where, orderBy, hiddenColumns: [...hidden] }
         const previous = getSnapshot().bottomByConn[connId]
         const stable = previous && previous.status === 'loading' ? stripTransientShared(previous._stable) : stripTransientShared(previous)
         const token = beginRequestShared('bottom:' + connId)
         setCopyState(null)
         patch((current) => ({ noticesByConn: { ...(current.noticesByConn || {}), [connId]: null } }))
-        const meta = { database: connection.kind === 'sqlite' ? null : (database || null), schema: schemaName, table: tableName, tableType }
+        const meta = { database: connection.kind === 'sqlite' ? null : (database || null), schema: schemaName, table: tableName, tableType, query: { where, orderBy, columns: null }, viewState }
         const page = { offset, limit, trail: Array.isArray(trail) ? trail : [] }
         setBottomShared(connId, { source: 'table', status: 'loading', result: null, error: null, meta, page, _stable: stable })
         try {
+          let knownColumns = tableColumnsFor(connection, database, schemaName, tableName)
+          if (knownColumns.length === 0 && connection.kind !== 'sqlite') {
+            const columnEntry = await ensureColumnsShared(wsId, connId, database, schemaName, tableName).catch(() => null)
+            if (!isLatestShared(token)) return
+            knownColumns = Array.isArray(columnEntry?.items) ? columnEntry.items : tableColumnsFor(connection, database, schemaName, tableName)
+            if (knownColumns.length === 0 && hidden.size > 0) throw { code: 'COLUMN_METADATA_UNAVAILABLE', message: 'Column metadata is unavailable.' }
+          }
+          if (knownColumns.length > 0) {
+            const hiddenEffective = new Set(hidden)
+            if (view.includeGenerated !== true) {
+              for (const column of knownColumns) if (column.generated === true) hiddenEffective.add(column.name)
+            }
+            const projected = knownColumns.map((column) => column.name).filter((name) => !hiddenEffective.has(name))
+            if (projected.length === 0) throw { code: 'INVALID_IDENTIFIER', message: 'At least one visible column is required.' }
+            meta.query.columns = projected
+          }
           const body = { action: 'tableData', workspaceId: wsId, connectionId: connId, schema: schemaName, table: tableName, limit, offset }
           if (connection.kind !== 'sqlite' && database) body.database = database
+          if (where) body.where = where
+          if (orderBy) body.orderBy = orderBy
+          if (Array.isArray(meta.query.columns)) body.columns = meta.query.columns
           const data = await apiRequest(body, token.controller.signal)
           if (!isLatestShared(token)) return
           const latest = getSnapshot()
           if (latest.workspaceId !== wsId) return
-          setBottomShared(connId, { source: 'table', status: 'success', result: data, error: null, meta, page })
+          setBottomShared(connId, { source: 'table', status: 'success', result: data, error: null, meta, page, resultId: ++gridResultSeqRef.current })
         } catch (error) {
           if (isAbort(error) || !isLatestShared(token)) return
           const latest = getSnapshot()
@@ -2953,7 +3614,7 @@ window.__ModuleLoader__.load({
           if (!isLatestShared(token)) return
           const latest = getSnapshot()
           if (latest.workspaceId !== wsId) return
-          setBottomShared(connId, { source: 'query', status: 'success', sqlExecuted: sql, meta, result: data, error: null })
+          setBottomShared(connId, { source: 'query', status: 'success', sqlExecuted: sql, meta, result: data, error: null, resultId: ++gridResultSeqRef.current })
         } catch (error) {
           if (isAbort(error) || !isLatestShared(token)) return
           const latest = getSnapshot()
@@ -3004,7 +3665,7 @@ window.__ModuleLoader__.load({
         const connId = wsId ? latest.selectedByWorkspace[wsId] || null : null
         const bottom = connId ? latest.bottomByConn[connId] : null
         if (!wsId || !connId || !bottom?.meta || !bottom?.page) return
-        void loadTable(connId, wsId, bottom.meta.database || null, bottom.meta.schema, bottom.meta.table, bottom.meta.tableType, bottom.page.offset, bottom.page.limit, bottom.page.trail || [])
+        void loadTable(connId, wsId, bottom.meta.database || null, bottom.meta.schema, bottom.meta.table, bottom.meta.tableType, bottom.page.offset, bottom.page.limit, bottom.page.trail || [], bottom.meta.viewState)
       }
 
       function moveTablePage(direction) {
@@ -3028,7 +3689,284 @@ window.__ModuleLoader__.load({
           if (trail.length > 0) { nextTrail = trail.slice(0, -1); nextOffset = trail[trail.length - 1] }
           else { nextTrail = []; nextOffset = Math.max(0, offset - limit) }
         }
-        void loadTable(connId, wsId, bottom.meta.database || null, bottom.meta.schema, bottom.meta.table, bottom.meta.tableType, nextOffset, limit, nextTrail)
+        void loadTable(connId, wsId, bottom.meta.database || null, bottom.meta.schema, bottom.meta.table, bottom.meta.tableType, nextOffset, limit, nextTrail, bottom.meta.viewState)
+      }
+
+      function updateTableViewDraft(patchValue) {
+        const latest = getSnapshot()
+        const connId = latest.workspaceId ? latest.selectedByWorkspace[latest.workspaceId] : null
+        const bottom = connId ? latest.bottomByConn[connId] : null
+        if (!connId || bottom?.source !== 'table' || !bottom.meta) return
+        const key = tableViewKeyFor(connId, bottom.meta.database, bottom.meta.schema, bottom.meta.table)
+        const current = { ...emptyTableView(), ...(latest.tableViews?.[key] || {}) }
+        patch((stateNow) => ({
+          tableViews: { ...(stateNow.tableViews || {}), [key]: { ...current, ...(stateNow.tableViews?.[key] || {}), ...patchValue } },
+        }))
+      }
+
+      function applyTableView(viewValue, { offset = 0, limit = null, trail = [] } = {}) {
+        const latest = getSnapshot()
+        const wsId = latest.workspaceId
+        const connId = wsId ? latest.selectedByWorkspace[wsId] || null : null
+        const bottom = connId ? latest.bottomByConn[connId] : null
+        if (!wsId || !connId || bottom?.source !== 'table' || !bottom.meta) return
+        const meta = bottom.meta
+        const nextView = { ...emptyTableView(), ...viewValue }
+        if (!isSafeTableView(nextView)) return
+        const key = tableViewKeyFor(connId, meta.database, meta.schema, meta.table)
+        patch((current) => ({ tableViews: { ...(current.tableViews || {}), [key]: nextView } }))
+        void loadTable(connId, wsId, meta.database || null, meta.schema, meta.table, meta.tableType, offset, limit || bottom.page?.limit || DEFAULT_PAGE_SIZE, trail, nextView)
+      }
+
+      function isSafeTableView(viewValue) {
+        if (!viewValue || typeof viewValue !== 'object') return false
+        const hidden = Array.isArray(viewValue.hiddenColumns) ? viewValue.hiddenColumns : []
+        if (hidden.length > 0 && activeTableColumns.length > 0) {
+          const hiddenSet = new Set(hidden)
+          if (viewValue.includeGenerated !== true) for (const column of activeTableColumns) if (column.generated === true) hiddenSet.add(column.name)
+          const visible = activeTableColumns.filter((column) => !hiddenSet.has(column.name))
+          if (visible.length === 0) return false
+        }
+        return true
+      }
+
+      function resetTableView() {
+        const latest = getSnapshot()
+        const wsId = latest.workspaceId
+        const connId = wsId ? latest.selectedByWorkspace[wsId] || null : null
+        const bottom = connId ? latest.bottomByConn[connId] : null
+        if (!connId || bottom?.source !== 'table' || !bottom.meta) return
+        const key = tableViewKeyFor(connId, bottom.meta.database, bottom.meta.schema, bottom.meta.table)
+        const current = { ...emptyTableView(), ...(latest.tableViews?.[key] || {}) }
+        const next = { ...current, where: '', orderBy: '' }
+        setCopyState(null)
+        applyTableView(next)
+      }
+
+      function tableSelectionInfo() {
+        const latest = getSnapshot()
+        const wsId = latest.workspaceId
+        const connId = wsId ? latest.selectedByWorkspace[wsId] || null : null
+        const bottom = connId ? latest.bottomByConn[connId] : null
+        if (!connId || bottom?.source !== 'table' || bottom.status !== 'success' || !bottom.result || !gridSelection?.anchor) return null
+        const result = bottom.result
+        const row = gridSelection.anchor.row
+        const col = gridSelection.anchor.col
+        if (!Array.isArray(result.rows?.[row]) || !result.columns?.[col]) return null
+        return { connId, bottom, result, row, col, name: result.columns[col].name, value: result.rows[row][col] }
+      }
+
+      function cellLossy(result, row, col) {
+        const value = result.rows?.[row]?.[col]
+        if (value === null || value === undefined) return false
+        const tag = cellKindAt(result, row, col)
+        if (typeof tag === 'string' && tag.length > 0) return tag === 'a' || tag === 't' || tag === 'x' || tag === 'j'
+        if (typeof value === 'string') {
+          if (/^0x[0-9a-f]+(?:…)? \[BLOB \d+ bytes\]$/.test(value)) return true
+          if (result.truncatedCells > 0 && value.endsWith('…')) return true
+        }
+        return false
+      }
+
+      function sqlStringLiteral(value, kind) {
+        const text = String(value)
+        const hex = () => {
+          const bytes = new TextEncoder().encode(text)
+          let out = ''
+          for (const byte of bytes) out += byte.toString(16).padStart(2, '0')
+          return out
+        }
+        if (kind === 'mysql') {
+          // Plain quotes are mode-independent; use a UTF-8 hex introducer for
+          // backslashes/control characters so sql_mode NO_BACKSLASH_ESCAPES
+          // cannot change the value.
+          if (/[\\\u0000-\u001f\u007f]/.test(text)) return "CONVERT(X'" + hex() + "' USING utf8mb4)"
+          return "'" + text.replace(/'/g, "''") + "'"
+        }
+        if (text.includes('\0')) {
+          if (kind === 'sqlite') return "CAST(X'" + hex() + "' AS TEXT)"
+          throw { code: 'EXTRACT_LOSSY', message: 'PostgreSQL text cannot contain NUL.' }
+        }
+        return "'" + text.replace(/'/g, "''") + "'"
+      }
+
+      function sqlCellLiteral(result, row, col, kind) {
+        const value = result.rows?.[row]?.[col]
+        const tag = cellKindAt(result, row, col)
+        if (value === null || value === undefined) return 'NULL'
+        if (tag === 'b') {
+          if (!/^[+-]?\d+$/.test(String(value))) throw { code: 'EXTRACT_LOSSY', message: 'Big integer value is not exact.' }
+          return String(value)
+        }
+        if (typeof value === 'bigint') return value.toString()
+        if (typeof value === 'number') return Number.isFinite(value) ? String(value) : sqlStringLiteral(value, kind)
+        if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE'
+        if (tag === 'a' || tag === 't' || tag === 'x' || tag === 'j') throw { code: 'EXTRACT_LOSSY', message: 'Cell is lossy.' }
+        return sqlStringLiteral(value, kind)
+      }
+
+      function appendWhereFilter() {
+        const info = tableSelectionInfo()
+        if (!info || !activeConnection) return
+        if (cellLossy(info.result, info.row, info.col)) {
+          setCopyState({ ok: false, text: t('selectedCellUnavailable') })
+          return
+        }
+        const kind = activeConnection.kind
+        const ident = quoteSqlIdentifier(info.name, kind)
+        let predicate
+        try {
+          predicate = info.value === null || info.value === undefined ? ident + ' IS NULL' : ident + ' = ' + sqlCellLiteral(info.result, info.row, info.col, kind)
+        } catch (error) {
+          setCopyState({ ok: false, text: error?.code === 'SQL_INVALID' ? t('error.SQL_INVALID') : t('selectedCellUnavailable') })
+          return
+        }
+        const current = activeTableView.where.trim()
+        const nextWhere = current ? '(' + current + ') AND (' + predicate + ')' : predicate
+        setCopyState({ ok: true, text: t('cellFilterApplied', { column: info.name }) })
+        applyTableView({ ...activeTableView, where: nextWhere })
+      }
+
+      function sortDirectionFor(columnName) {
+        if (!activeConnection) return null
+        const quoted = quoteSqlIdentifier(columnName, activeConnection.kind)
+        const match = new RegExp('(?:^|,)\\s*' + quoted.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s+(ASC|DESC)\\s*(?:,|$)', 'i').exec(activeTableView.orderBy.trim())
+        return match ? match[1].toUpperCase() : null
+      }
+
+      function applyHeaderSort(columnName, shiftKey) {
+        if (!activeConnection) return
+        const quoted = quoteSqlIdentifier(columnName, activeConnection.kind)
+        const current = activeTableView.orderBy.trim()
+        let nextOrder
+        if (shiftKey && current) {
+          const parts = current.split(/\s*,\s*/)
+          const index = parts.findIndex((part) => new RegExp('^' + quoted.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:\\s|$)', 'i').test(part))
+          if (index < 0) nextOrder = current + ', ' + quoted + ' ASC'
+          else if (/\s+ASC$/i.test(parts[index])) parts[index] = quoted + ' DESC'
+          else if (/\s+DESC$/i.test(parts[index])) parts.splice(index, 1)
+          else parts[index] = quoted + ' DESC'
+          if (Array.isArray(parts)) nextOrder = parts.join(', ')
+        } else {
+          const dir = sortDirectionFor(columnName)
+          nextOrder = dir === null ? quoted + ' ASC' : dir === 'ASC' ? quoted + ' DESC' : ''
+        }
+        applyTableView({ ...activeTableView, orderBy: nextOrder })
+      }
+
+      function toggleColumnVisibility(columnName, visible) {
+        const column = activeTableColumns.find((entry) => entry.name === columnName)
+        let nextView
+        if (column?.generated === true) {
+          nextView = visible
+            ? { ...activeTableView, includeGenerated: true, hiddenColumns: activeTableView.hiddenColumns.filter((name) => name !== columnName) }
+            : { ...activeTableView, hiddenColumns: [...new Set([...activeTableView.hiddenColumns, columnName])] }
+        } else {
+          nextView = { ...activeTableView, hiddenColumns: visible ? activeTableView.hiddenColumns.filter((name) => name !== columnName) : [...new Set([...activeTableView.hiddenColumns, columnName])] }
+        }
+        if (!isSafeTableView(nextView)) {
+          setCopyState({ ok: false, text: t('columnNeedOne') })
+          return
+        }
+        setCopyState(null)
+        applyTableView(nextView)
+      }
+
+      function setFilteredColumnsVisibility(visible) {
+        const query = activeTableView.columnSearch.trim().toLowerCase()
+        const names = activeTableColumns.map((column) => column.name).filter((name) => !query || name.toLowerCase().includes(query))
+        if (names.length === 0) return
+        const hiddenSet = new Set(activeTableView.hiddenColumns)
+        let includeGenerated = activeTableView.includeGenerated === true
+        for (const name of names) {
+          if (visible) {
+            hiddenSet.delete(name)
+            if (activeTableColumns.find((column) => column.name === name)?.generated === true) includeGenerated = true
+          }
+          else hiddenSet.add(name)
+        }
+        const nextView = { ...activeTableView, includeGenerated, hiddenColumns: [...hiddenSet] }
+        if (!isSafeTableView(nextView)) { setCopyState({ ok: false, text: t('columnNeedOne') }); return }
+        setCopyState(null)
+        applyTableView(nextView)
+      }
+
+      function selectGridCell(row, col, options = {}) {
+        setExtractorState(null)
+        setGridSelection((previous) => {
+          const extend = Boolean(options.shift || options.extend)
+          if (extend && previous && previous.anchor) {
+            return { ...previous, mode: 'rect', focus: { row, col } }
+          }
+          return { mode: 'cell', anchor: { row, col }, focus: { row, col } }
+        })
+      }
+
+      function selectGridRow(row) {
+        setExtractorState(null)
+        setGridSelection({ mode: 'row', anchor: { row, col: 0 }, focus: { row, col: Math.max(0, (activeBottom?.result?.columns?.length || 1) - 1) } })
+      }
+
+      function extractionPayload() {
+        const latest = getSnapshot()
+        const wsId = latest.workspaceId
+        const connId = wsId ? latest.selectedByWorkspace[wsId] || null : null
+        const bottom = connId ? latest.bottomByConn[connId] : null
+        if (!connId || !bottom || bottom.status !== 'success' || !bottom.result || !Array.isArray(bottom.result.columns) || !Array.isArray(bottom.result.rows)) return null
+        const connection = (latest.connectionsByWorkspace[wsId]?.items || []).find((entry) => entry.id === connId)
+        if (!connection) return null
+        const range = extractionRange(bottom.result, gridSelection)
+        const context = {
+          kind: connection.kind,
+          database: bottom.source === 'table' ? bottom.meta?.database || null : null,
+          schema: bottom.source === 'table' ? bottom.meta?.schema || null : null,
+          table: bottom.source === 'table' ? bottom.meta?.table || null : null,
+          tableType: bottom.source === 'table' ? bottom.meta?.tableType || null : null,
+          columnsMeta: bottom.source === 'table' ? tableColumnsFor(connection, bottom.meta?.database, bottom.meta?.schema, bottom.meta?.table) : [],
+          header: extractorHeader,
+          t,
+        }
+        return { bottom, connection, wsId, connId, range, context }
+      }
+
+      async function copyExtraction() {
+        setExtractorState(null)
+        try {
+          const payload = extractionPayload()
+          if (!payload) return
+          const out = formatExtraction(payload.bottom.result, extractorFormat, payload.range, payload.context)
+          if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') throw new Error('clipboard unavailable')
+          await navigator.clipboard.writeText(out.text)
+          setExtractorState({ ok: true, text: t('extractorCopied', { format: t('fmt.' + extractorFormat) }) + (out.warnings.length > 0 ? ' · ' + out.warnings[0] : '') })
+        } catch (error) {
+          setExtractorState({ ok: false, text: t('extractorFailed', { reason: error?.reasonKey ? t(error.reasonKey) : String(error?.message || error) }) })
+        }
+      }
+
+      function downloadExtraction() {
+        setExtractorState(null)
+        try {
+          const payload = extractionPayload()
+          if (!payload) return
+          const out = formatExtraction(payload.bottom.result, extractorFormat, payload.range, payload.context)
+          const blob = new Blob([out.text], { type: out.mime })
+          const url = URL.createObjectURL(blob)
+          const anchor = document.createElement('a')
+          const conn = payload.connection
+          const part = payload.bottom.source === 'table' && payload.bottom.meta ? payload.bottom.meta.table : 'query'
+          const filename = 'dbw-' + safeFilenamePart(conn.name || 'result') + '-' + safeFilenamePart(part) + '-' + extractorFormat + '.' + out.extension
+          anchor.href = url
+          anchor.download = filename
+          anchor.rel = 'noopener'
+          anchor.style.display = 'none'
+          document.body.appendChild(anchor)
+          anchor.click()
+          anchor.remove()
+          setTimeout(() => { try { URL.revokeObjectURL(url) } catch {} }, 1500)
+          setExtractorState({ ok: true, text: t('extractorDownloaded', { format: t('fmt.' + extractorFormat), name: filename }) + (out.warnings.length > 0 ? ' · ' + out.warnings[0] : '') })
+        } catch (error) {
+          setExtractorState({ ok: false, text: t('extractorFailed', { reason: error?.reasonKey ? t(error.reasonKey) : String(error?.message || error) }) })
+        }
       }
 
       function activeResultForCopy() {
@@ -3327,6 +4265,13 @@ window.__ModuleLoader__.load({
             void ensureConnectionScaffoldShared(wsId, connection, { force: Boolean(dbEntry && dbEntry.status === 'error') }).catch(() => {})
           }
         }
+      }
+
+      function toggleObjectGroup(stateKey) {
+        if (!stateKey) return
+        patch((current) => ({
+          expandedGroups: { ...(current.expandedGroups || {}), [stateKey]: !current.expandedGroups?.[stateKey] },
+        }))
       }
 
       function toggleKey(key, connection, type, detail) {
@@ -3684,6 +4629,87 @@ window.__ModuleLoader__.load({
         return parts.filter((part) => part.length > 0).map(() => 'NULL').join(', ')
       }
 
+      function nativeToolsFor(kind, operation) {
+        if (kind === 'mysql') return [operation === 'export' ? 'mysqldump' : 'mysql']
+        if (kind === 'postgres') return operation === 'export' ? ['pg_dump'] : operation === 'import' ? ['pg_restore', 'psql'] : ['psql']
+        return []
+      }
+
+      function openTransferDialog(operation, connection, scope = {}) {
+        const stamp = Date.now()
+        const base = safeFilenamePart(connection.name || connection.kind)
+        const database = connection.kind === 'sqlite' ? null : (scope.database || null)
+        const schema = scope.schema || null
+        const defaultOutput = operation === 'export'
+          ? 'dbw-' + base + '-export-' + stamp + (connection.kind === 'postgres' ? '.dump' : connection.kind === 'sqlite' ? '.sqlite' : '.sql')
+          : ''
+        const defaultTarget = operation === 'import' && connection.kind === 'sqlite' ? 'dbw-' + base + '-restored-' + stamp + '.sqlite' : ''
+        setTransferDialog({
+          operation, workspaceId: getSnapshot().workspaceId, connectionId: connection.id, connectionName: connection.name || connection.kind, kind: connection.kind,
+          database, schema, connectionSummary: connectionSummary(connection),
+          inputPath: '', outputPath: defaultOutput, targetPath: defaultTarget, tools: {},
+          running: false, cancelling: false, result: null, error: null,
+        })
+      }
+
+      function updateTransferDialog(patchValue) {
+        setTransferDialog((current) => current ? { ...current, ...(typeof patchValue === 'function' ? patchValue(current) : patchValue) } : current)
+      }
+
+      async function runTransfer() {
+        const job = transferDialog
+        if (!job || job.running) return
+        const inputPath = job.inputPath.trim()
+        const outputPath = job.outputPath.trim()
+        const targetPath = job.targetPath.trim()
+        if (job.operation !== 'export' && !inputPath) {
+          updateTransferDialog({ error: { code: 'TRANSFER_MISSING_INPUT', message: t('transferMissingInput') }, result: null })
+          return
+        }
+        if (job.operation === 'export' && !outputPath) {
+          updateTransferDialog({ error: { code: 'TRANSFER_MISSING_OUTPUT', message: t('transferOutputPath') }, result: null })
+          return
+        }
+        if (job.operation === 'import' && job.kind === 'sqlite' && !targetPath) {
+          updateTransferDialog({ error: { code: 'TRANSFER_MISSING_TARGET', message: t('transferTargetPath') }, result: null })
+          return
+        }
+        const tools = {}
+        for (const [name, value] of Object.entries(job.tools || {})) if (typeof value === 'string' && value.trim()) tools[name] = value.trim()
+        const body = {
+          action: 'nativeTransfer', workspaceId: job.workspaceId, connectionId: job.connectionId, operation: job.operation,
+          ...(job.kind !== 'sqlite' && job.database ? { database: job.database } : {}),
+          ...(job.schema ? { schema: job.schema } : {}),
+          ...(job.operation === 'export' ? { outputPath } : { inputPath }),
+          ...(job.operation === 'import' && job.kind === 'sqlite' ? { targetPath } : {}),
+          ...(Object.keys(tools).length > 0 ? { tools } : {}),
+        }
+        const controller = new AbortController()
+        transferAbortRef.current = controller
+        updateTransferDialog({ running: true, cancelling: false, result: null, error: null })
+        try {
+          const data = await apiRequest(body, controller.signal)
+          updateTransferDialog({ running: false, cancelling: false, result: data, error: null })
+        } catch (error) {
+          if (controller.signal.aborted || error?.name === 'AbortError' || error?.code === 'TRANSFER_CANCELLED') {
+            updateTransferDialog({
+              running: false, cancelling: false, error: null,
+              result: { status: 'cancelled', cancelled: true, exitCode: null, durationMs: null, log: '', partial: job.operation !== 'export' },
+            })
+          } else {
+            updateTransferDialog({ running: false, cancelling: false, error, result: null })
+          }
+        } finally {
+          if (transferAbortRef.current === controller) transferAbortRef.current = null
+        }
+      }
+
+      function cancelTransfer() {
+        if (!transferDialog?.running) return
+        updateTransferDialog({ cancelling: true })
+        try { transferAbortRef.current?.abort() } catch {}
+      }
+
       function buildContextMenu(event, target) {
         event.preventDefault()
         event.stopPropagation()
@@ -3713,7 +4739,12 @@ window.__ModuleLoader__.load({
           if (getSnapshot().sqlDrafts[connection.id]) add('export-sql', 'actionExportSqlFile', () => exportCurrentConsole(connection))
           add('copy-summary', 'actionCopyConnection', () => { void copyPlain(connection.name + ' · ' + connectionSummary(connection), connection) })
           add('refresh', 'actionRefreshConnection', () => refreshScope(target))
-          if (connection.kind === 'sqlite') addTemplates()
+          if (connection.kind === 'sqlite') {
+            add('native-export', 'actionExportDatabase', () => openTransferDialog('export', connection))
+            add('native-import', 'actionImportDatabase', () => openTransferDialog('import', connection))
+            add('native-run-sql', 'actionRunSqlScript', () => openTransferDialog('runSql', connection))
+            addTemplates()
+          }
           add('edit', 'actionEditConnection', () => setDialog({ mode: 'edit', connection }))
           add('delete', 'actionDeleteConnection', () => setDeleteTarget(connection), { danger: true })
         } else if (kind === 'database') {
@@ -3721,6 +4752,9 @@ window.__ModuleLoader__.load({
           add('open-sql', 'actionOpenSqlFile', openSql)
           add('set-db', 'actionSetActiveDatabase', () => selectDatabase(connection, target.database))
           add('refresh-db', 'actionRefreshDatabase', () => refreshScope(target))
+          add('native-export', 'actionExportDatabase', () => openTransferDialog('export', connection, { database: target.database }))
+          add('native-import', 'actionImportDatabase', () => openTransferDialog('import', connection, { database: target.database }))
+          add('native-run-sql', 'actionRunSqlScript', () => openTransferDialog('runSql', connection, { database: target.database }))
           add('copy-name', 'actionCopyName', () => { void copyPlain(target.database, connection) })
           addTemplates()
         } else if (kind === 'schema') {
@@ -3886,6 +4920,168 @@ window.__ModuleLoader__.load({
           onChange: (event) => { void readSqlFile(event) },
         }))
 
+      const hiddenTableColumns = new Set(activeTableView.hiddenColumns || [])
+      if (activeTableView.includeGenerated !== true) for (const column of activeTableColumns) if (column.generated === true) hiddenTableColumns.add(column.name)
+      const hasGeneratedColumns = activeTableColumns.some((column) => column.generated === true)
+      const visibleTableColumns = activeTableColumns.filter((column) => !hiddenTableColumns.has(column.name))
+      const filteredManagerColumns = activeTableColumns.filter((column) => {
+        const search = activeTableView.columnSearch.trim().toLowerCase()
+        return !search || column.name.toLowerCase().includes(search)
+      })
+      const selectedCellInfo = activeTable ? tableSelectionInfo() : null
+      const selectedCellLossy = selectedCellInfo ? cellLossy(selectedCellInfo.result, selectedCellInfo.row, selectedCellInfo.col) : false
+      const appliedTableQuery = activeBottom?.source === 'table' && activeBottom?.meta?.query ? activeBottom.meta.query : null
+      const executedTableSql = activeBottom?.source === 'table' && activeBottom?.status === 'success' ? activeBottom.result?.executedSql : null
+      const tableToolbar = activeTable ? h('div', { className: 'dbw-table-area', 'data-dbw-table-toolbar': 'true' },
+        h('div', { className: 'dbw-table-toolbar', role: 'group', 'aria-label': t('tableViewLabel') },
+          h('label', { className: 'dbw-table-filter-field dbw-table-filter-where' },
+            h('span', { className: 'dbw-filter-tag' }, t('tableWhere')),
+            h('input', {
+              type: 'text', className: 'dbw-filter-input', value: activeTableView.where,
+              'data-dbw-where': 'true', placeholder: t('wherePlaceholder'), list: tableFilterListId,
+              spellCheck: false, autoComplete: 'off', 'aria-label': t('tableWhere'),
+              onChange: (event) => updateTableViewDraft({ where: event.target.value }),
+              onKeyDown: (event) => { if (event.key === 'Enter') { event.preventDefault(); applyTableView({ ...activeTableView, where: event.target.value }) } },
+            })),
+          h('label', { className: 'dbw-table-filter-field dbw-table-filter-order' },
+            h('span', { className: 'dbw-filter-tag' }, t('tableOrderBy')),
+            h('input', {
+              type: 'text', className: 'dbw-filter-input', value: activeTableView.orderBy,
+              'data-dbw-order': 'true', placeholder: t('orderPlaceholder'), list: tableFilterListId,
+              spellCheck: false, autoComplete: 'off', 'aria-label': t('tableOrderBy'),
+              onChange: (event) => updateTableViewDraft({ orderBy: event.target.value }),
+              onKeyDown: (event) => { if (event.key === 'Enter') { event.preventDefault(); applyTableView({ ...activeTableView, orderBy: event.target.value }) } },
+            })),
+          h('datalist', { id: tableFilterListId }, activeTableColumns.map((column) => h('option', { key: column.name, value: quoteSqlIdentifier(column.name, activeConnection.kind) }))),
+          h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-primary', 'data-dbw-apply-query': 'true', onClick: () => applyTableView(activeTableView) }, t('applyTableQuery')),
+          h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', 'data-dbw-reset-query': 'true', onClick: resetTableView }, t('resetTableQuery')),
+          h('button', {
+            type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost dbw-column-manager-btn',
+            'aria-expanded': columnsManagerOpen, disabled: activeTableColumns.length === 0,
+            title: activeTableColumns.length === 0 ? t(activeBottom?.status === 'loading' ? 'columnMetaLoading' : 'columnMetaUnavailable') : t('columnManagerTitle'),
+            onClick: () => setColumnsManagerOpen((open) => !open),
+          }, t('columnManagerButton', { visible: visibleTableColumns.length, total: activeTableColumns.length })),
+          h('button', {
+            type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', 'data-dbw-filter-cell': 'true',
+            disabled: !selectedCellInfo || selectedCellLossy, title: selectedCellLossy ? t('selectedCellUnavailable') : t('selectCellFilter'),
+            onClick: appendWhereFilter,
+          }, t('selectCellFilter')),
+          selectedCellInfo
+            ? h('span', { className: 'dbw-selected-cell-label', title: selectedCellLossy ? t('selectedCellUnavailable') : undefined },
+              t('selectedCell', { column: selectedCellInfo.name }) + ' · ' + (selectedCellInfo.value === null || selectedCellInfo.value === undefined ? t('selectedCellNull') : selectedCellInfo.value === '' ? t('selectedCellEmpty') : cellText(selectedCellInfo.value)))
+            : null),
+        columnsManagerOpen && activeTable ? h('div', { className: 'dbw-column-manager', role: 'region', 'aria-label': t('columnManagerTitle'), 'data-dbw-column-manager': 'true' },
+          activeTableColumns.length === 0
+            ? h('div', { className: 'dbw-hint' }, t(activeBottom?.status === 'loading' ? 'columnMetaLoading' : 'columnMetaUnavailable'))
+            : h(Fragment, null,
+              h('div', { className: 'dbw-column-manager-head' },
+                h('input', {
+                  type: 'search', className: 'dbw-column-search', value: activeTableView.columnSearch,
+                  placeholder: t('columnSearchPlaceholder'), 'aria-label': t('columnSearchPlaceholder'), 'data-dbw-column-search': 'true',
+                  onChange: (event) => updateTableViewDraft({ columnSearch: event.target.value }),
+                }),
+                h('div', { className: 'dbw-column-manager-actions' },
+                  h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', onClick: () => setFilteredColumnsVisibility(true) }, t('columnSelectFiltered')),
+                  h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', onClick: () => setFilteredColumnsVisibility(false) }, t('columnClearFiltered')),
+                  h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', onClick: () => { setCopyState(null); applyTableView({ ...activeTableView, hiddenColumns: [], columnSearch: '', includeGenerated: true }) } }, t('columnRestoreDefault')),
+                  h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', onClick: () => setColumnsManagerOpen(false) }, t('ddlClose')))),
+              hasGeneratedColumns ? h('div', { className: 'dbw-hint', 'data-dbw-generated-note': 'true' }, t('columnGeneratedDefault')) : null,
+              h('div', { className: 'dbw-column-list' }, filteredManagerColumns.length === 0
+                ? h('div', { className: 'dbw-hint' }, t('databaseNoMatches'))
+                : filteredManagerColumns.map((column) => h('label', { key: column.name, className: 'dbw-column-item' },
+                  h('input', {
+                    type: 'checkbox', checked: !hiddenTableColumns.has(column.name), 'data-dbw-column-toggle': column.name,
+                    onChange: (event) => toggleColumnVisibility(column.name, event.target.checked),
+                  }),
+                  h('span', { className: 'dbw-column-item-name' }, column.name),
+                  column.primaryKey ? h('span', { className: 'dbw-column-item-key', title: t('primaryKey') }, h(Icon, { name: 'key', size: 11 })) : null,
+                  column.type ? h('span', { className: 'dbw-column-item-type' }, column.type) : null))))) : null,
+        h('div', { className: 'dbw-table-scope', 'data-dbw-query-scope': 'true', role: 'status' },
+          h('span', { className: 'dbw-scope-label' }, t('tableQueryScope')),
+          appliedTableQuery && (appliedTableQuery.where || appliedTableQuery.orderBy)
+            ? h('code', null, [appliedTableQuery.where ? 'WHERE ' + appliedTableQuery.where : '', appliedTableQuery.orderBy ? 'ORDER BY ' + appliedTableQuery.orderBy : ''].filter(Boolean).join(' · '))
+            : null,
+          h('span', { className: 'dbw-scope-count' }, t('resultStatsColumns', { count: activeBottom?.result?.columns?.length ?? visibleTableColumns.length }))),
+        executedTableSql
+          ? h('details', { className: 'dbw-executed-sql' },
+            h('summary', null, t('tableExecutedSql')),
+            h('pre', { 'data-dbw-executed-sql': 'true' }, executedTableSql))
+          : null) : null
+
+      const extractorResult = activeConnection && activeBottom?.status === 'success' && activeBottom.result && Array.isArray(activeBottom.result.columns) && activeBottom.result.columns.length > 0 ? activeBottom.result : null
+      const extractorRange = extractorResult ? extractionRange(extractorResult, gridSelection) : null
+      const extractorContext = extractorResult ? {
+        kind: activeConnection.kind,
+        database: activeBottom.source === 'table' ? activeBottom.meta?.database || null : null,
+        schema: activeBottom.source === 'table' ? activeBottom.meta?.schema || null : null,
+        table: activeBottom.source === 'table' ? activeBottom.meta?.table || null : null,
+        tableType: activeBottom.source === 'table' ? activeBottom.meta?.tableType || null : null,
+        columnsMeta: activeBottom.source === 'table' ? activeTableColumns : [],
+        header: extractorHeader, t,
+      } : null
+      const extractorOffset = extractorResult && Number.isInteger(extractorResult.offset) ? extractorResult.offset : (activeTable && activeBottom?.page ? activeBottom.page.offset : 0)
+      let extractorRangeLabel = ''
+      if (extractorResult && extractorRange) {
+        if (extractorRange.mode === 'page') {
+          extractorRangeLabel = extractorRange.rowIndices.length === 0
+            ? t('extractorEmptyPage', { cols: extractorResult.columns.length })
+            : t('extractorPageRange', { from: extractorOffset + 1, to: extractorOffset + extractorRange.rowIndices.length, cols: extractorResult.columns.length })
+        } else if (extractorRange.mode === 'row') {
+          extractorRangeLabel = t('extractorRowRange', { row: extractorOffset + extractorRange.rowIndices[0] + 1, cols: extractorResult.columns.length })
+        } else if (extractorRange.mode === 'cell') {
+          extractorRangeLabel = t('extractorCellRange', { row: extractorOffset + extractorRange.rowIndices[0] + 1, column: extractorResult.columns[extractorRange.colIndices[0]].name })
+        } else {
+          const rs = extractorRange.rowIndices
+          const cs = extractorRange.colIndices
+          extractorRangeLabel = t('extractorRectRange', { r1: extractorOffset + rs[0] + 1, r2: extractorOffset + rs[rs.length - 1] + 1, c1: cs[0] + 1, c2: cs[cs.length - 1] + 1 })
+        }
+      }
+      const extractorAvailability = {}
+      if (extractorResult) for (const format of EXTRACT_FORMATS) extractorAvailability[format] = extractionFormatAvailable(extractorResult, format, extractorRange, extractorContext)
+      const activeExtractorAvailability = extractorResult ? extractorAvailability[extractorFormat] || { ok: false, reasonKey: 'extractUnknownFormat' } : { ok: false, reasonKey: 'extractEmpty' }
+      const extractorHeaderApplies = ['csv', 'tsv', 'pipe', 'semicolon', 'markdown'].includes(extractorFormat)
+      const extractorHasRows = Boolean(extractorResult && extractorRange && extractorRange.rowIndices.length > 0)
+      const extractorControls = extractorResult ? h('div', { className: 'dbw-extractor', 'data-dbw-extractor': 'true' },
+        h('div', { className: 'dbw-extractor-bar' },
+          h('button', {
+            type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', 'aria-expanded': extractorOpen,
+            'data-dbw-extractor-toggle': 'true', onClick: () => setExtractorOpen((open) => !open),
+          }, h(Icon, { name: 'download', size: 12 }), t('extractorTitle'), h(Icon, { name: 'chevron', size: 10, className: 'dbw-chevron-down' }))),
+        extractorOpen ? h('div', { className: 'dbw-extractor-panel', role: 'region', 'aria-label': t('extractorTitle') },
+          h('div', { className: 'dbw-extractor-grid' },
+            h('label', { className: 'dbw-extractor-field' },
+              h('span', null, t('extractorFormatLabel')),
+              h('select', {
+                className: 'dbw-select', 'data-dbw-extractor-format': 'true', value: extractorFormat,
+                onChange: (event) => { setExtractorFormat(event.target.value); setExtractorState(null) },
+              }, EXTRACT_FORMATS.map((format) => {
+                const available = extractorAvailability[format]
+                return h('option', { key: format, value: format, disabled: !available.ok }, t('fmt.' + format) + (available.ok ? '' : ' — ' + t(available.reasonKey)))
+              }))),
+            h('label', { className: 'dbw-extractor-check' },
+              h('input', {
+                type: 'checkbox', checked: extractorHeader, disabled: !extractorHeaderApplies, 'data-dbw-extractor-header': 'true',
+                onChange: (event) => setExtractorHeader(event.target.checked),
+              }), h('span', null, t('extractorHeader')))),
+          h('div', { className: 'dbw-extractor-scope', 'data-dbw-extractor-range': 'true' },
+            h('span', { className: 'dbw-scope-label' }, t('extractorScopeLabel')), h('span', null, extractorRangeLabel)),
+          !activeExtractorAvailability.ok ? h('div', { className: 'dbw-note-warn', role: 'note' }, t(activeExtractorAvailability.reasonKey)) : null,
+          h('div', { className: 'dbw-extractor-actions' },
+            h('button', {
+              type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-primary', 'data-dbw-extractor-copy': 'true',
+              disabled: !activeExtractorAvailability.ok || !extractorHasRows, onClick: () => { void copyExtraction() },
+            }, h(Icon, { name: 'copy', size: 12 }), t('extractorCopy')),
+            h('button', {
+              type: 'button', className: 'dbw-btn dbw-btn-sm', 'data-dbw-extractor-download': 'true',
+              disabled: !activeExtractorAvailability.ok || !extractorHasRows, onClick: downloadExtraction,
+            }, h(Icon, { name: 'download', size: 12 }), t('extractorExport'))),
+          extractorState
+            ? h('div', {
+              className: 'dbw-extractor-status ' + (extractorState.ok ? 'dbw-copy-status' : 'dbw-copy-error'), role: extractorState.ok ? 'status' : 'alert',
+              'data-dbw-extractor-status': extractorState.ok ? 'ok' : 'error',
+            }, extractorState.text)
+            : null) : null) : null
+
       const rightPane = h('div', { className: 'dbw-right' },
         editorPane,
         h(ResultPane, {
@@ -3895,6 +5091,13 @@ window.__ModuleLoader__.load({
           onNextPage: () => moveTablePage(1),
           onCopy: () => { void copyResult() },
           onExport: exportResult,
+          resultToolbar: h(Fragment, null, tableToolbar, extractorControls),
+          gridSelection,
+          onSelectCell: selectGridCell,
+          onSelectRow: selectGridRow,
+          onSortColumn: activeTable ? applyHeaderSort : undefined,
+          sortDirectionFor: activeTable ? sortDirectionFor : undefined,
+          onCopySelected: extractorResult ? () => { void copyExtraction() } : undefined,
         }))
 
       const leftPane = h('aside', { className: 'dbw-left', 'aria-label': t('sources') },
@@ -3919,6 +5122,7 @@ window.__ModuleLoader__.load({
           connectionsError: connectionState.error, selectedId, catalogs: state.catalogs, metadata: state.metadata,
           selectedDatabaseByConn: state.selectedDatabaseByConn, selectedSchemaByConn: state.selectedSchemaByConn,
           expandedKeys: state.expandedKeys, activeTable,
+          expandedGroups: state.expandedGroups || {}, onToggleGroup: toggleObjectGroup,
           onRetryConnections: () => { const id = getSnapshot().workspaceId; if (id) void loadConnectionsShared(id, { force: true }).catch(() => {}) },
           onAdd: () => setDialog({ mode: 'new' }),
           onToggleRoot: toggleRoot,
@@ -3933,12 +5137,102 @@ window.__ModuleLoader__.load({
         }),
         leftFoot)
 
+      const transferDialogView = transferDialog ? (() => {
+        const job = transferDialog
+        const opLabel = t('transferOp.' + job.operation)
+        const targetLabel = job.connectionName + (job.database ? ' · ' + job.database : '') + (job.schema ? ' · ' + job.schema : '') + (job.kind === 'sqlite' && job.operation !== 'export' ? ' · ' + (job.kind === 'sqlite' ? (job.connectionSummary || 'SQLite') : '') : '')
+        const riskKey = job.operation === 'export' ? 'transferRiskExport'
+          : job.operation === 'runSql' ? 'transferRiskRunSql'
+            : job.kind === 'sqlite' ? 'transferRiskImportSqlite'
+              : job.kind === 'postgres' ? 'transferRiskImportPg' : 'transferRiskImportMysql'
+        const toolLabelKeys = { mysqldump: 'transferMysqldumpLabel', mysql: 'transferMysqlLabel', pg_dump: 'transferPgDumpLabel', pg_restore: 'transferPgRestoreLabel', psql: 'transferPsqlLabel' }
+        const toolFields = nativeToolsFor(job.kind, job.operation)
+        const res = job.result
+        const resStatus = res ? (res.cancelled ? 'cancelled' : (res.status || (res.ok ? 'success' : 'error'))) : null
+        const resTitle = resStatus === 'success'
+          ? t('transferSuccess', { op: opLabel, code: res.exitCode ?? 0, ms: res.durationMs ?? 0 })
+          : resStatus === 'cancelled' ? t('transferCancelled')
+            : resStatus === 'error' ? t('transferFailed', { op: opLabel, code: res.exitCode ?? '—', ms: res.durationMs ?? '—' }) : ''
+        const partialRisk = job.operation !== 'export' && (resStatus === 'error' || resStatus === 'cancelled' || res?.mayHavePartialEffect || job.error)
+        const closeTransfer = () => { if (!job.running) setTransferDialog(null) }
+        return h('div', {
+          className: 'dbw-modal-backdrop', role: 'presentation',
+          onMouseDown: (event) => { if (event.target === event.currentTarget && !job.running) setTransferDialog(null) },
+        }, h('div', {
+          className: 'dbw-modal dbw-transfer-modal', role: 'dialog', 'aria-modal': 'true',
+          'aria-label': t('transferTitle', { operation: opLabel, target: job.connectionName }),
+          'data-dbw-transfer-dialog': job.operation,
+        },
+          h('div', { className: 'dbw-modal-head' },
+            h('div', { className: 'dbw-transfer-heading' },
+              h('h2', { className: 'dbw-modal-title' }, t('transferTitle', { operation: opLabel, target: job.connectionName })),
+              h('div', { className: 'dbw-hint' }, t('transferTarget') + '：' + targetLabel)),
+            h('button', { type: 'button', className: 'dbw-icon-btn', 'aria-label': t('transferClose'), title: t('transferClose'), disabled: job.running, onClick: closeTransfer }, h(Icon, { name: 'x', size: 13 }))),
+          h('div', { className: 'dbw-modal-body dbw-transfer-body' },
+            h('div', { className: 'dbw-transfer-target', 'data-dbw-transfer-target': 'true' },
+              h('span', { className: 'dbw-transfer-engine-pill' }, job.kind === 'mysql' ? 'MySQL / mysqldump · mysql' : job.kind === 'postgres' ? 'PostgreSQL / pg_dump · pg_restore · psql' : 'SQLite / Node DatabaseSync · worker'),
+              h('span', { className: 'dbw-hint' }, targetLabel)),
+            h('div', { className: 'dbw-note-warn dbw-transfer-risk', 'data-dbw-transfer-risk': 'true', role: 'note' }, t(riskKey)),
+            h('div', { className: 'dbw-transfer-fields' },
+              job.operation === 'export'
+                ? h('label', { className: 'dbw-field dbw-transfer-field' },
+                  h('span', { className: 'dbw-label' }, t('transferOutputPath')),
+                  h('input', {
+                    type: 'text', className: 'dbw-input', value: job.outputPath, disabled: job.running,
+                    'data-dbw-transfer-field': 'outputPath', placeholder: 'dbw-export.sql', spellCheck: false, autoComplete: 'off',
+                    onChange: (event) => updateTransferDialog({ outputPath: event.target.value }),
+                  }))
+                : h('label', { className: 'dbw-field dbw-transfer-field' },
+                  h('span', { className: 'dbw-label' }, t('transferInputPath')),
+                  h('input', {
+                    type: 'text', className: 'dbw-input', value: job.inputPath, disabled: job.running,
+                    'data-dbw-transfer-field': 'inputPath', placeholder: job.operation === 'runSql' ? 'scripts/update.sql' : 'backup.sql', spellCheck: false, autoComplete: 'off',
+                    onChange: (event) => updateTransferDialog({ inputPath: event.target.value }),
+                  })),
+              job.operation === 'import' && job.kind === 'sqlite'
+                ? h('label', { className: 'dbw-field dbw-transfer-field' },
+                  h('span', { className: 'dbw-label' }, t('transferTargetPath')),
+                  h('input', {
+                    type: 'text', className: 'dbw-input', value: job.targetPath, disabled: job.running,
+                    'data-dbw-transfer-field': 'targetPath', placeholder: 'restored.sqlite', spellCheck: false, autoComplete: 'off',
+                    onChange: (event) => updateTransferDialog({ targetPath: event.target.value }),
+                  })) : null),
+            toolFields.length > 0 ? h('div', { className: 'dbw-transfer-tools' },
+              h('div', { className: 'dbw-transfer-section-title' }, t('transferToolsSection')),
+              h('div', { className: 'dbw-transfer-fields' }, toolFields.map((name) => h('label', { key: name, className: 'dbw-field dbw-transfer-field' },
+                h('span', { className: 'dbw-label' }, t(toolLabelKeys[name] || name)),
+                h('input', {
+                  type: 'text', className: 'dbw-input', value: job.tools?.[name] || '', disabled: job.running,
+                  'data-dbw-transfer-tool': name, placeholder: t('transferToolAuto'), spellCheck: false, autoComplete: 'off',
+                  onChange: (event) => updateTransferDialog((current) => ({ tools: { ...(current.tools || {}), [name]: event.target.value } })),
+                }))))) : null,
+            h('div', { className: 'dbw-hint' }, t('transferWorkspaceHint')),
+            job.error ? h('div', { className: 'dbw-error-box', role: 'alert', 'data-dbw-transfer-error': job.error.code || 'error' },
+              h('div', { className: 'dbw-error-box-head' }, h(Icon, { name: 'alert', size: 15 }), h('span', null, job.error.code || 'ERROR')),
+              h('div', { className: 'dbw-error-detail' }, formatError(t, job.error, { detail: true }))) : null,
+            job.running ? h('div', { className: 'dbw-loading-result dbw-transfer-running', role: 'status', 'data-dbw-transfer-running': 'true' },
+              h('span', { className: 'dbw-spin' }), t(job.cancelling ? 'transferCancelling' : 'transferRunning')) : null,
+            res ? h('div', { className: 'dbw-transfer-result dbw-transfer-' + resStatus, 'data-dbw-transfer-result': resStatus, role: 'status' },
+              h('div', { className: 'dbw-transfer-result-title' }, h(Icon, { name: resStatus === 'success' ? 'check' : 'alert', size: 14 }), h('span', null, resTitle)),
+              res.outputPath ? h('div', { className: 'dbw-transfer-artifact' }, h('span', { className: 'dbw-scope-label' }, t('transferOutput')), h('code', { 'data-dbw-transfer-output': 'true' }, res.outputPath)) : null,
+              partialRisk ? h('div', { className: 'dbw-note-warn', 'data-dbw-transfer-partial': 'true' }, t('transferPartial')) : null,
+              h('div', { className: 'dbw-transfer-log-title' }, t('transferLog') + (res.logTruncated ? ' · ' + t('transferLogTruncated') : '')),
+              h('pre', { className: 'dbw-transfer-log', tabIndex: 0, 'data-dbw-transfer-log': 'true' }, res.log && String(res.log).length > 0 ? res.log : t('transferNoLog'))) : null),
+          h('div', { className: 'dbw-transfer-foot' },
+            job.running
+              ? h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-danger', 'data-dbw-transfer-cancel': 'true', disabled: job.cancelling, onClick: cancelTransfer }, t(job.cancelling ? 'transferCancelling' : 'transferCancel'))
+              : h(Fragment, null,
+                h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm', onClick: closeTransfer }, t('transferClose')),
+                h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-primary', 'data-dbw-transfer-run': 'true', onClick: () => { void runTransfer() } }, t('transferRun'))))))
+      })() : null
+
       return h(Fragment, null,
         h('style', { 'data-dbw-style': 'main' }, CSS),
         h('div', { className: 'dbw-root' }, topbar, h('div', { className: 'dbw-body' }, leftPane, rightPane)),
         contextMenu
           ? h(ObjectContextMenu, { t, menu: contextMenu, onClose: () => setContextMenu(null) })
           : null,
+        transferDialogView,
         ddlDialog
           ? h('div', {
             className: 'dbw-modal-backdrop', role: 'presentation',
@@ -4044,6 +5338,7 @@ window.__ModuleLoader__.load({
       __test: Object.freeze({
         buildCsv, buildTsv, csvField, tsvField, cellText, countNulls, limitGridRows, safeFilenamePart,
         connectionSummary, catalogTableCount, zh, en,
+        EXTRACT_FORMATS, extractionRange, extractionFormatAvailable, formatExtraction, dialectQuote, dialectQualified,
       }),
     }
   },

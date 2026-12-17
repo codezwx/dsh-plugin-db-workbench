@@ -15,7 +15,7 @@ import { makeTemp, registryFor } from './helpers.js'
 test('public metadata, locales, bundle patch, icon and data-directory resolution', async () => {
   const pkg = JSON.parse(await readFile('package.json', 'utf8'))
   assert.equal(pkg.name, 'dsh-plugin-db-workbench')
-  assert.equal(pkg.version, '0.2.0-dev.2')
+  assert.equal(pkg.version, '0.2.0-dev.3')
   assert.equal(pkg.license, 'MIT')
   assert.equal(pkg.repository.url, 'git+https://github.com/codez-yydd/dsh-plugin-db-workbench.git')
   assert.equal(pkg.engines.dsh, '^0.3.0-rc.3')
@@ -163,6 +163,7 @@ test('result bounds preserve NULL, bigint safety, clipping, row limits and enfor
   assert.equal(result.rows[0][1], '9007199254740993')
   assert.equal(result.rows[0][2], null)
   assert.equal(result.rows[0][3], '0x00ff10 [BLOB 3 bytes]')
+  assert.deepEqual(result.cellMeta, [['n', 'b', null, 'a']])
   assert.equal(result.truncated, false)
   assert.equal(result.rowCount, 1)
   assert.equal(result.durationMs, 2)
@@ -173,6 +174,7 @@ test('result bounds preserve NULL, bigint safety, clipping, row limits and enfor
   assert.equal(limited.rowCount, 2)
   assert.equal(limited.truncated, true)
   assert.equal(limited.rowTruncated, true)
+  assert.deepEqual(limited.cellMeta, [['n'], ['n']])
 
   const clipped = resultFromArrays(['a'], [['x'.repeat(40_000)], ['y'.repeat(100)]], { maxRows: 10, durationMs: 0 })
   assert.equal(clipped.rows[0][0].length, 32_769)
@@ -198,6 +200,58 @@ test('result bounds preserve NULL, bigint safety, clipping, row limits and enfor
   assert.equal(bounded.truncated, true)
   assert.ok(bounded.estimatedBytes <= MAX_RESULT_BYTES)
   assert.ok(Buffer.byteLength(JSON.stringify(bounded), 'utf8') < 5 * 1024 * 1024)
+})
+
+test('resultFromArrays cellMeta distinguishes lossless, clipped, bigint, BLOB, date, JSON, boolean and unprintable cells', () => {
+  const big = 9007199254740993n
+  const bytes = new Uint8Array([0, 255])
+  const longBytes = new Uint8Array(100).fill(7)
+  const cyclic = {}
+  cyclic.self = cyclic
+  const result = resultFromArrays([
+    'dup', 'dup', 'empty', 'text', 'clip', 'big', 'safeBig', 'num', 'bool', 'date',
+    'obj', 'arr', 'bytes', 'longBytes', 'null', 'undef', 'cyclic', 'nan', 'objClip',
+  ], [[
+    'left', 'right', '', 'plain', 'x'.repeat(40_000), big, 42n, 1.5, true, new Date('2024-01-02T03:04:05.000Z'),
+    { a: 1 }, [1, 2], bytes, longBytes, null, undefined, cyclic, NaN, { a: 'y'.repeat(5_000) },
+  ]], { maxRows: 10, durationMs: 0 })
+  assert.deepEqual(result.columns.map((column) => column.name), [
+    'dup', 'dup', 'empty', 'text', 'clip', 'big', 'safeBig', 'num', 'bool', 'date',
+    'obj', 'arr', 'bytes', 'longBytes', 'null', 'undef', 'cyclic', 'nan', 'objClip',
+  ])
+  assert.equal(result.rowCount, 1)
+  assert.equal(result.cellMeta.length, result.rows.length)
+  assert.equal(result.cellMeta[0].length, result.columns.length)
+  assert.deepEqual(result.cellMeta[0], [
+    's', 's', 's', 's', 't', 'b', 'n', 'n', 'o', 'd',
+    'j', 'j', 'a', 'a', null, null, 'x', 'x', 'j',
+  ])
+  // Display values are unchanged by metadata: duplicate names, empty vs null,
+  // exact bigint text, ISO date, JSON strings, BLOB previews and placeholders.
+  assert.deepEqual(result.rows[0].slice(0, 4), ['left', 'right', '', 'plain'])
+  assert.equal(result.rows[0][4].length, 32_769)
+  assert.equal(result.rows[0][4].endsWith('…'), true)
+  assert.equal(result.rows[0][5], '9007199254740993')
+  assert.equal(result.rows[0][6], 42)
+  assert.equal(result.rows[0][8], true)
+  assert.equal(result.rows[0][9], '2024-01-02T03:04:05.000Z')
+  assert.equal(result.rows[0][10], '{"a":1}')
+  assert.equal(result.rows[0][11], '[1,2]')
+  assert.equal(result.rows[0][12], '0x00ff [BLOB 2 bytes]')
+  assert.match(result.rows[0][13], /^0x0707.*… \[BLOB 100 bytes\]$/)
+  assert.equal(result.rows[0][14], null)
+  assert.equal(result.rows[0][15], null)
+  assert.equal(result.rows[0][16], '[unprintable value]')
+  assert.equal(result.rows[0][17], 'NaN')
+  assert.equal(typeof result.rows[0][18], 'string')
+  assert.ok(result.rows[0][18].endsWith('…'))
+  assert.ok(result.rows[0][18].length <= 4097)
+  // The clipped string, clipped JSON and original invalid-date/objects are lossy;
+  // BLOB previews carry tag 'a' even when the display cell itself is not clipped.
+  assert.equal(result.truncatedCells, 2)
+  assert.equal(result.truncated, true)
+  assert.ok(result.estimatedBytes <= MAX_RESULT_BYTES)
+  assert.ok(Buffer.byteLength(JSON.stringify(result), 'utf8') <= MAX_RESULT_BYTES + 4096)
 })
 
 test('store write and read share the 500-record cap; an oversized write never replaces the existing file', async (t) => {

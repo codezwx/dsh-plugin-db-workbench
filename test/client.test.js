@@ -29,88 +29,75 @@ function loadClient() {
   return { plugin, source }
 }
 
-test('client is a prebuilt native DSH module registering exactly the three formal slots', () => {
-  const { plugin, source } = loadClient()
+test('client registers left main plus optional official rightbar tab and no synthetic session action', () => {
+  const { plugin } = loadClient()
   assert.deepEqual(Array.from(plugin.inject), ['slots', 'locale', 'layout'])
   assert.equal(JSON.stringify(plugin.meta()), JSON.stringify({ stylesheets: {} }))
   const registrations = []
   const dictionaries = []
-  const registered = new Map()
-  let selectedPanel = null
-  const ctx = {
-    effect(fn) { fn() },
-    locale: {
-      register(namespace, value) { dictionaries.push({ namespace, value }); return () => {} },
-      bind(namespace) { return (key) => dictionaries.find((entry) => entry.namespace === namespace).value.zh[key] ?? key },
-    },
-    layout: { selectPanel(id) { selectedPanel = id } },
-    slots: {
-      inject(name, callback) { callback() },
-      register(options, component) {
-        registrations.push({ options, component })
-        registered.set(options.name, { options, component })
-        return () => {}
-      },
-    },
+  const rightTabs = []
+  let rightDependencies = null
+  const ctx = {}
+  ctx.effect = (fn) => { fn() }
+  ctx.locale = {
+    register(namespace, value) { dictionaries.push({ namespace, value }); return () => {} },
+    bind(namespace) { return (key) => dictionaries.find((entry) => entry.namespace === namespace).value.zh[key] ?? key },
+  }
+  ctx.slots = {
+    inject(name, callback) { callback() },
+    register(options, component) { registrations.push({ options, component }); return () => {} },
+  }
+  ctx.inject = (deps, callback) => {
+    rightDependencies = Array.from(deps)
+    callback({
+      ...ctx,
+      sidebarRightTabs: { register(definition) { rightTabs.push(definition); return () => {} } },
+    })
   }
   plugin.apply(ctx)
   assert.equal(dictionaries.length, 1)
   assert.equal(dictionaries[0].namespace, 'dbWorkbench')
-  assert.deepEqual(registrations.map((entry) => entry.options.name), ['main', 'sidebar.panellist', 'sidebar.session.action'])
-  const [main, panel, quick] = registrations
+  assert.deepEqual(rightDependencies, ['sidebarRightTabs'])
+  assert.deepEqual(registrations.map((entry) => entry.options.name), ['main', 'sidebar.panellist', 'sidebar.right.pane.tab'])
+  const [main, panel, rightBody] = registrations
   assert.equal(JSON.stringify(main.options), JSON.stringify({ name: 'main', key: 'db-workbench', locale: 'dbWorkbench' }))
+  assert.equal(typeof main.component, 'function')
   assert.equal(panel.options.id, 'db-workbench')
   assert.equal(panel.options.order, 21)
-  assert.equal(typeof panel.options.label, 'function')
   assert.equal(panel.options.label(), '数据库工作台')
   const panelIcon = panel.component()
   assert.equal(panelIcon.type, 'span')
   assert.equal(panelIcon.props['aria-hidden'], 'true')
-  assert.equal(quick.options.id, 'db-workbench-quick')
-  assert.equal(quick.options.order, 20)
-  assert.equal('label' in quick.options, false)
+  assert.equal(rightBody.options.name, 'sidebar.right.pane.tab')
+  assert.equal(rightBody.options.key, 'dsh-plugin-db-workbench/rightbar')
+  assert.equal(rightBody.options.locale, 'dbWorkbench')
+  assert.equal(typeof rightBody.component, 'function')
+  assert.equal(rightTabs.length, 1)
+  const definition = rightTabs[0]
+  assert.equal(definition.id, 'dsh-plugin-db-workbench/rightbar')
+  assert.equal(definition.kind, 'db-workbench')
+  assert.equal(definition.title(), '数据库工作台')
+  assert.equal(definition.priority, 'extension')
+  assert.equal(definition.multiple, false)
+  assert.equal(definition.guide.length, 1)
+  assert.equal(definition.guide[0].id, 'db-workbench-guide')
+  assert.equal(definition.guide[0].order, 40)
+  assert.equal(definition.guide[0].title(), '数据库工作台')
+  assert.equal(definition.guide[0].description(), dictionaries[0].value.zh.rightbarDescription)
+  assert.equal(typeof definition.guide[0].icon, 'function')
+  assert.equal(registrations.some((entry) => entry.options.name === 'sidebar.session.action'), false)
 
-  // The session action is a wrapper HOC, not a replacement for the host row.
-  const hostChildren = { marker: 'host-owned-new-session-row' }
-  for (const wide of [true, false]) {
-    selectedPanel = null
-    const wrapped = quick.component({ wide, children: hostChildren })
-    assert.equal(wrapped.type.name, 'QuickEntry')
-    assert.equal(wrapped.props.children, hostChildren)
-    assert.equal(wrapped.props.wide, wide)
-    assert.equal(wrapped.props.t('quickLabel'), '数据库')
-    wrapped.props.onOpen()
-    assert.equal(selectedPanel, 'db-workbench')
-    const output = wrapped.type(wrapped.props)
-    assert.ok(output.children.includes(hostChildren))
-    const button = output.children.find((child) => child && child.type === 'button')
-    assert.equal(button.props['data-dbw-quick-entry'], 'true')
-    assert.equal(button.props.type, 'button')
-    assert.equal(button.props.onClick, wrapped.props.onOpen)
-    assert.equal(button.props.className.includes('dbw-quick-rail'), !wide)
-    button.props.onClick()
-    assert.equal(selectedPanel, 'db-workbench')
+  // A shell without the right service (or with a pending ctx.inject) still
+  // receives the native left navigation and keyed main panel.
+  const fallback = []
+  const plain = {
+    effect(fn) { fn() },
+    locale: ctx.locale,
+    slots: { inject(name, callback) { callback() }, register(options) { fallback.push(options.name); return () => {} } },
+    inject() { /* service pending indefinitely */ },
   }
-  const nonWide = quick.component({ wide: false, children: null })
-  assert.equal(nonWide.props.children, null)
-
-  // Both side entries share the same panel id constant as main's key.
-  assert.equal(main.options.key, panel.options.id)
-  assert.equal(main.options.key, 'db-workbench')
-  assert.equal(quick.options.id.startsWith(main.options.key), true)
-
-  // No DOM injection, dangerous HTML, or hardcoded color literals.
-  assert.equal(/\binnerHTML\b|dangerouslySetInnerHTML|insertAdjacentHTML|document\.write/.test(source), false)
-  assert.equal(/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/.test(source), false)
-  const cssVars = [...new Set([...source.matchAll(/var\((--[a-z0-9-]+)/g)].map((match) => match[1]))]
-  const allowedDsh = new Set([
-    '--dsw-alias-border-l2', '--dsw-alias-bg-layer-1', '--dsw-alias-label-primary', '--dsw-alias-brand-primary',
-    '--dsw-alias-bg-base', '--dsw-alias-bg-layer-2', '--dsw-alias-border-l1', '--dsw-alias-label-secondary',
-    '--dsw-alias-state-error-primary', '--dsw-alias-state-success-primary', '--dsw-alias-state-warn-primary',
-    '--dsh-frame-top-clearance',
-  ])
-  for (const name of cssVars) assert.ok(allowedDsh.has(name) || name.startsWith('--dbw-'), `unexpected color/token variable ${name}`)
-  assert.match(source, /\.dbw-root,\s*\.dbw-modal-backdrop\s*\{/)
+  plugin.apply(plain)
+  assert.deepEqual(fallback, ['main', 'sidebar.panellist'])
 })
 
 test('client dictionaries have exact key parity, interpolate safely, and include required dialog hints', () => {
@@ -118,18 +105,44 @@ test('client dictionaries have exact key parity, interpolate safely, and include
   const { zh, en } = plugin.__test
   assert.equal(typeof zh, 'object')
   assert.deepEqual(Array.from(Object.keys(zh)), Array.from(Object.keys(en)))
-  assert.ok(Object.keys(zh).length >= 180)
+  assert.ok(Object.keys(zh).length >= 200)
   for (const key of Object.keys(zh)) {
     assert.equal(typeof zh[key], 'string', key)
     assert.equal(typeof en[key], 'string', key)
     assert.ok(zh[key].length > 0 && en[key].length > 0, key)
     assert.equal((zh[key].match(/\{\w+\}/g) || []).sort().join(','), (en[key].match(/\{\w+\}/g) || []).sort().join(','), `placeholder parity ${key}`)
   }
-  for (const key of ['credentialRebindHint', 'catalogIdle', 'fieldClearPassword', 'testSuccess', 'exportCsv', 'copy', 'truncatedCells']) assert.ok(key in zh, key)
-  assert.equal(source.includes('sameCredentialScope'), true)
-  assert.equal(source.includes("connection.kind !== 'sqlite'"), true)
-  assert.equal(source.includes('_stable'), true)
-  assert.equal(source.includes('restoreCanceled'), true)
+  for (const key of [
+    'credentialRebindHint', 'catalogIdle', 'fieldClearPassword', 'testSuccess', 'exportCsv', 'copy', 'truncatedCells',
+    'rightbarDescription', 'fieldInitialDatabase', 'fieldGuideDatabase', 'initialDatabaseHint', 'guideDatabaseHint',
+    'databasesLoading', 'databasesFailed', 'searchDatabases', 'databasePageSummary', 'objectsLoading', 'columnsLoading',
+    'sqlContext', 'completionError', 'editorCompletionHint', 'error.DB_NO_DATABASE_SELECTED',
+  ]) assert.ok(key in zh, key)
+  assert.equal(zh.readOnly, '只读查询')
+  assert.equal('quickOpen' in zh, false)
+  assert.equal('quickLabel' in zh, false)
+  const clientSource = readFileSync(new URL('../src/client.js', import.meta.url), 'utf8')
+  const editorSource = readFileSync(new URL('../src/editor.js', import.meta.url), 'utf8')
+  assert.equal(clientSource.includes('sameCredentialScope'), true)
+  assert.equal(clientSource.includes("connection.kind !== 'sqlite'"), true)
+  assert.equal(clientSource.includes('_stable'), true)
+  assert.equal(clientSource.includes('restoreCanceledShared'), true)
+  assert.equal(/dbw-quick-entry|dbw-quick-rail|sidebar\.session\.action|QuickEntry|function QuickWithLocale/.test(clientSource), false)
+  assert.equal(/function MainPage\(|function SourceTree\(/.test(clientSource), false)
+  // No DOM injection or hardcoded color literals in our authored modules.
+  for (const authored of [clientSource, editorSource]) {
+    assert.equal(/dangerouslySetInnerHTML|insertAdjacentHTML|document\.write/.test(authored), false)
+    assert.equal(/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/.test(authored), false)
+  }
+  const cssVars = [...new Set([...clientSource.matchAll(/var\((--[a-z0-9-]+)/g)].map((match) => match[1]))]
+  const allowedDsh = new Set([
+    '--dsw-alias-border-l2', '--dsw-alias-bg-layer-1', '--dsw-alias-label-primary', '--dsw-alias-brand-primary',
+    '--dsw-alias-bg-base', '--dsw-alias-bg-layer-2', '--dsw-alias-border-l1', '--dsw-alias-label-secondary',
+    '--dsw-alias-state-error-primary', '--dsw-alias-state-success-primary', '--dsw-alias-state-warn-primary',
+    '--dsh-frame-top-clearance',
+  ])
+  for (const name of cssVars) assert.ok(allowedDsh.has(name) || name.startsWith('--dbw-'), `unexpected color/token variable ${name}`)
+  assert.match(clientSource, /\.dbw-root,\s*\.dbw-modal-backdrop\s*\{/)
 })
 
 test('CSV/TSV exports guard spreadsheet formulas for database strings but not real numeric types', () => {

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const files = ['host.js', 'client.js']
-for (const directory of ['lib', 'scripts']) {
+for (const directory of ['lib', 'scripts', 'src']) {
   for (const name of readdirSync(join(root, directory)).sort()) {
     if (name.endsWith('.js') || name.endsWith('.mjs')) files.push(`${directory}/${name}`)
   }

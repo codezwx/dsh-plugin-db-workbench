@@ -15,7 +15,7 @@ import { makeTemp, registryFor } from './helpers.js'
 test('public metadata, locales, bundle patch, icon and data-directory resolution', async () => {
   const pkg = JSON.parse(await readFile('package.json', 'utf8'))
   assert.equal(pkg.name, 'dsh-plugin-db-workbench')
-  assert.equal(pkg.version, '0.1.0')
+  assert.equal(pkg.version, '0.2.0-dev.1')
   assert.equal(pkg.license, 'MIT')
   assert.equal(pkg.repository.url, 'git+https://github.com/codez-yydd/dsh-plugin-db-workbench.git')
   assert.equal(pkg.engines.dsh, '^0.3.0-rc.3')
@@ -23,6 +23,7 @@ test('public metadata, locales, bundle patch, icon and data-directory resolution
   assert.equal(pkg.dsh.bundle.patch, './db-workbench.yml')
   assert.deepEqual(pkg.dsh.client.inject, [
     '@deepseek-ai/dsh-client-ui-slots', '@deepseek-ai/dsh-client-locale', '@deepseek-ai/dsh-client-ui-layout',
+    '@deepseek-ai/dsh-client-ui-sidebar-right',
   ])
   assert.equal(pkg.dependencies.pg, '8.23.1')
   assert.equal(pkg.dependencies['pg-cursor'], '2.22.1')
@@ -275,8 +276,15 @@ test('credential scope, workspace isolation, no secret persistence/echo, runner 
   await assert.rejects(() => service.list('missing-workspace'), (error) => error.code === 'WORKSPACE_NOT_FOUND')
   assert.equal(operations.length, beforeCross)
 
+  // Network connections no longer expose the old full-catalog scan.
+  await assert.rejects(
+    () => service.catalog('ws-a', saved.id),
+    (error) => error.code === 'INVALID_OPERATION' && error.status === 400,
+  )
+  assert.equal(operations.length, beforeCross)
+
   // Every trackable operation is removed from activeRuns in finally.
-  await service.catalog('ws-a', saved.id)
+  await service.query('ws-a', saved.id, { sql: 'SELECT 1', database: 'app' })
   assert.deepEqual(service.debugState().activeOperations, 0)
   mode = 'pending'
   const pending = service.query('ws-a', saved.id, { sql: 'SELECT 1' })

@@ -10,11 +10,14 @@ assert.match(output, /^Syntax OK \(\d+ files\)/)
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
 assert.equal(pkg.name, 'dsh-plugin-db-workbench')
-assert.equal(pkg.version, '0.1.0')
+assert.equal(pkg.version, '0.2.0-dev.1')
 assert.equal(pkg.license, 'MIT')
 assert.equal(pkg.engines.node, '>=24.10.0')
 assert.equal(pkg.engines.dsh, '^0.3.0-rc.3')
-assert.deepEqual(pkg.dsh.client.inject, ['@deepseek-ai/dsh-client-ui-slots', '@deepseek-ai/dsh-client-locale', '@deepseek-ai/dsh-client-ui-layout'])
+assert.deepEqual(pkg.dsh.client.inject, [
+  '@deepseek-ai/dsh-client-ui-slots', '@deepseek-ai/dsh-client-locale', '@deepseek-ai/dsh-client-ui-layout',
+  '@deepseek-ai/dsh-client-ui-sidebar-right',
+])
 
 let definition = null
 vm.runInNewContext(readFileSync('client.js', 'utf8'), {
@@ -46,10 +49,10 @@ plugin.apply({
     register(options, component) { registered.push({ options, component }); return () => {} },
   },
 })
-assert.deepEqual(registered.map((entry) => entry.options.name), ['main', 'sidebar.panellist', 'sidebar.session.action'])
+assert.deepEqual(registered.map((entry) => entry.options.name), ['main', 'sidebar.panellist'])
 assert.equal(registered[0].options.key, 'db-workbench')
 assert.equal(registered[1].options.id, 'db-workbench')
-const children = { keep: true }
-const quick = registered[2].component({ wide: true, children })
-assert.equal(quick.props.children, children)
+assert.equal(zh.readOnly, '只读查询')
+assert.equal('quickOpen' in zh, false)
+assert.equal(/sidebar\.session\.action|QuickEntry/.test(readFileSync('src/client.js', 'utf8')), false)
 console.log(`Node ${process.versions.node} static checks passed: ${output.trim()}`)

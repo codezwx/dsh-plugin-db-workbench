@@ -1,0 +1,72 @@
+{
+  "name": "dsh-plugin-db-workbench",
+  "version": "0.1.0",
+  "description": "Read-only database workbench for DeepSeek Harness: isolated SQLite, PostgreSQL and MySQL connections, object tree, SQL editor and bounded result grid.",
+  "type": "module",
+  "main": "./host.js",
+  "exports": {
+    ".": "./host.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "db-workbench.yml",
+    "host.js",
+    "client.js",
+    "lib",
+    "icon.svg",
+    "locale",
+    "scripts",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "check": "node scripts/check-syntax.mjs",
+    "test": "node --test",
+    "test:node20": "node test/node20-static.test.mjs",
+    "pack:dry": "npm pack --dry-run"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./db-workbench.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout"
+      ]
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/codez-yydd/dsh-plugin-db-workbench.git"
+  },
+  "homepage": "https://github.com/codez-yydd/dsh-plugin-db-workbench#readme",
+  "bugs": {
+    "url": "https://github.com/codez-yydd/dsh-plugin-db-workbench/issues"
+  },
+  "author": "codez-yydd",
+  "license": "MIT",
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "database",
+    "sqlite",
+    "postgresql",
+    "mysql",
+    "sql"
+  ],
+  "engines": {
+    "node": ">=24.10.0",
+    "dsh": "^0.3.0-rc.3"
+  },
+  "dependencies": {
+    "mysql2": "3.27.0",
+    "pg": "8.23.1",
+    "pg-cursor": "2.22.1"
+  }
+}

@@ -1,0 +1,4 @@
+- insert:
+    - id: db-workbench
+      name: dsh-plugin-db-workbench
+      config: {}

@@ -1,0 +1,202 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import vm from 'node:vm'
+
+function loadClient() {
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  let definition = null
+  const sandbox = {
+    window: { __ModuleLoader__: { load(value) { definition = value } } },
+  }
+  vm.runInNewContext(source, sandbox, { filename: 'client.js' })
+  assert.equal(definition.id, 'dsh-plugin-db-workbench')
+  const React = {
+    Fragment: Symbol.for('react.fragment'),
+    createElement(type, props, ...children) { return { type, props: props || {}, children } },
+    useEffect() {},
+    useId() { return ':r0:' },
+    useRef(value) { return { current: value } },
+    useState(value) { return [value, () => {}] },
+    useSyncExternalStore(_subscribe, getSnapshot) { return getSnapshot() },
+    useMemo(fn) { return fn() },
+    useCallback(fn) { return fn },
+  }
+  const plugin = definition.factory((name) => {
+    assert.equal(name, 'react')
+    return React
+  })
+  return { plugin, source }
+}
+
+test('client is a prebuilt native DSH module registering exactly the three formal slots', () => {
+  const { plugin, source } = loadClient()
+  assert.deepEqual(Array.from(plugin.inject), ['slots', 'locale', 'layout'])
+  assert.equal(JSON.stringify(plugin.meta()), JSON.stringify({ stylesheets: {} }))
+  const registrations = []
+  const dictionaries = []
+  const registered = new Map()
+  let selectedPanel = null
+  const ctx = {
+    effect(fn) { fn() },
+    locale: {
+      register(namespace, value) { dictionaries.push({ namespace, value }); return () => {} },
+      bind(namespace) { return (key) => dictionaries.find((entry) => entry.namespace === namespace).value.zh[key] ?? key },
+    },
+    layout: { selectPanel(id) { selectedPanel = id } },
+    slots: {
+      inject(name, callback) { callback() },
+      register(options, component) {
+        registrations.push({ options, component })
+        registered.set(options.name, { options, component })
+        return () => {}
+      },
+    },
+  }
+  plugin.apply(ctx)
+  assert.equal(dictionaries.length, 1)
+  assert.equal(dictionaries[0].namespace, 'dbWorkbench')
+  assert.deepEqual(registrations.map((entry) => entry.options.name), ['main', 'sidebar.panellist', 'sidebar.session.action'])
+  const [main, panel, quick] = registrations
+  assert.equal(JSON.stringify(main.options), JSON.stringify({ name: 'main', key: 'db-workbench', locale: 'dbWorkbench' }))
+  assert.equal(panel.options.id, 'db-workbench')
+  assert.equal(panel.options.order, 21)
+  assert.equal(typeof panel.options.label, 'function')
+  assert.equal(panel.options.label(), '数据库工作台')
+  const panelIcon = panel.component()
+  assert.equal(panelIcon.type, 'span')
+  assert.equal(panelIcon.props['aria-hidden'], 'true')
+  assert.equal(quick.options.id, 'db-workbench-quick')
+  assert.equal(quick.options.order, 20)
+  assert.equal('label' in quick.options, false)
+
+  // The session action is a wrapper HOC, not a replacement for the host row.
+  const hostChildren = { marker: 'host-owned-new-session-row' }
+  for (const wide of [true, false]) {
+    selectedPanel = null
+    const wrapped = quick.component({ wide, children: hostChildren })
+    assert.equal(wrapped.type.name, 'QuickEntry')
+    assert.equal(wrapped.props.children, hostChildren)
+    assert.equal(wrapped.props.wide, wide)
+    assert.equal(wrapped.props.t('quickLabel'), '数据库')
+    wrapped.props.onOpen()
+    assert.equal(selectedPanel, 'db-workbench')
+    const output = wrapped.type(wrapped.props)
+    assert.ok(output.children.includes(hostChildren))
+    const button = output.children.find((child) => child && child.type === 'button')
+    assert.equal(button.props['data-dbw-quick-entry'], 'true')
+    assert.equal(button.props.type, 'button')
+    assert.equal(button.props.onClick, wrapped.props.onOpen)
+    assert.equal(button.props.className.includes('dbw-quick-rail'), !wide)
+    button.props.onClick()
+    assert.equal(selectedPanel, 'db-workbench')
+  }
+  const nonWide = quick.component({ wide: false, children: null })
+  assert.equal(nonWide.props.children, null)
+
+  // Both side entries share the same panel id constant as main's key.
+  assert.equal(main.options.key, panel.options.id)
+  assert.equal(main.options.key, 'db-workbench')
+  assert.equal(quick.options.id.startsWith(main.options.key), true)
+
+  // No DOM injection, dangerous HTML, or hardcoded color literals.
+  assert.equal(/\binnerHTML\b|dangerouslySetInnerHTML|insertAdjacentHTML|document\.write/.test(source), false)
+  assert.equal(/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/.test(source), false)
+  const cssVars = [...new Set([...source.matchAll(/var\((--[a-z0-9-]+)/g)].map((match) => match[1]))]
+  const allowedDsh = new Set([
+    '--dsw-alias-border-l2', '--dsw-alias-bg-layer-1', '--dsw-alias-label-primary', '--dsw-alias-brand-primary',
+    '--dsw-alias-bg-base', '--dsw-alias-bg-layer-2', '--dsw-alias-border-l1', '--dsw-alias-label-secondary',
+    '--dsw-alias-state-error-primary', '--dsw-alias-state-success-primary', '--dsw-alias-state-warn-primary',
+    '--dsh-frame-top-clearance',
+  ])
+  for (const name of cssVars) assert.ok(allowedDsh.has(name) || name.startsWith('--dbw-'), `unexpected color/token variable ${name}`)
+  assert.match(source, /\.dbw-root,\s*\.dbw-modal-backdrop\s*\{/)
+})
+
+test('client dictionaries have exact key parity, interpolate safely, and include required dialog hints', () => {
+  const { plugin, source } = loadClient()
+  const { zh, en } = plugin.__test
+  assert.equal(typeof zh, 'object')
+  assert.deepEqual(Array.from(Object.keys(zh)), Array.from(Object.keys(en)))
+  assert.ok(Object.keys(zh).length >= 180)
+  for (const key of Object.keys(zh)) {
+    assert.equal(typeof zh[key], 'string', key)
+    assert.equal(typeof en[key], 'string', key)
+    assert.ok(zh[key].length > 0 && en[key].length > 0, key)
+    assert.equal((zh[key].match(/\{\w+\}/g) || []).sort().join(','), (en[key].match(/\{\w+\}/g) || []).sort().join(','), `placeholder parity ${key}`)
+  }
+  for (const key of ['credentialRebindHint', 'catalogIdle', 'fieldClearPassword', 'testSuccess', 'exportCsv', 'copy', 'truncatedCells']) assert.ok(key in zh, key)
+  assert.equal(source.includes('sameCredentialScope'), true)
+  assert.equal(source.includes("connection.kind !== 'sqlite'"), true)
+  assert.equal(source.includes('_stable'), true)
+  assert.equal(source.includes('restoreCanceled'), true)
+})
+
+test('CSV/TSV exports guard spreadsheet formulas for database strings but not real numeric types', () => {
+  const { plugin } = loadClient()
+  const { buildCsv, buildTsv, csvField, tsvField, zh, en, cellText, countNulls, limitGridRows, safeFilenamePart, connectionSummary, catalogTableCount } = plugin.__test
+  for (const value of ['=1+1', '+cmd', '-2+1', '@SUM(A1)', '\tlead', '\rlead']) {
+    const expectedCsv = value.includes('\r') ? '"' + "'" + value + '"' : "'" + value
+    assert.equal(csvField(value), expectedCsv, `CSV formula guard ${JSON.stringify(value)}`)
+    assert.equal(tsvField(value).startsWith("'"), true, `TSV formula guard ${JSON.stringify(value)}`)
+  }
+  assert.equal(csvField(-42), '-42')
+  assert.equal(csvField(0), '0')
+  assert.equal(csvField(1.25), '1.25')
+  assert.equal(csvField(null), '')
+  assert.equal(csvField(undefined), '')
+  assert.equal(csvField(''), '')
+  assert.equal(csvField('a,b'), '"a,b"')
+  assert.equal(csvField('a"b'), '"a""b"')
+  assert.equal(csvField('a\nb'), '"a\nb"')
+  assert.equal(csvField(true), 'true')
+  assert.equal(csvField(false), 'false')
+  assert.equal(tsvField('a\tb\nc\rd'), 'a b c d')
+  assert.equal(tsvField('=SUM(A1)\tmore'), "'=SUM(A1) more")
+  assert.equal(tsvField(null), '')
+  assert.equal(tsvField(7), '7')
+
+  const columns = ['=header', 'n', 'empty', 'text']
+  const columnDefs = columns.map((name) => ({ name }))
+  const rows = [['=1+1', -3, null, 'a\tb'], ['+cmd', 0, '', 'line1\nline2']]
+  const csv = buildCsv(columnDefs, rows)
+  assert.equal(csv.charCodeAt(0), 0xfeff)
+  const lines = csv.slice(1).split('\r\n')
+  assert.deepEqual(lines, [
+    "'=header,n,empty,text",
+    "'=1+1,-3,,a\tb",
+    "'+cmd,0,,\"line1\nline2\"",
+    '',
+  ])
+  assert.equal(lines[1].startsWith('='), false)
+  const tsv = buildTsv(columnDefs, rows)
+  const tsvLines = tsv.split('\n')
+  assert.deepEqual(tsvLines, [
+    "'=header\tn\tempty\ttext",
+    "'=1+1\t-3\t\ta b",
+    "'+cmd\t0\t\tline1 line2",
+  ])
+})
+
+test('client result helpers retain NULLs, cap rendering, and format cells without markup', () => {
+  const { plugin } = loadClient()
+  const { cellText, countNulls, limitGridRows, safeFilenamePart, connectionSummary, catalogTableCount } = plugin.__test
+  assert.equal(cellText(null), 'NULL')
+  assert.equal(cellText(42), '42')
+  assert.equal(cellText('x'), 'x')
+  assert.equal(countNulls([[null, 1], [undefined, null]]), 2)
+  const result = { rows: Array.from({ length: 12 }, (_, i) => [i, 'x'.repeat(50)]), columns: [{ name: 'a' }, { name: 'b' }] }
+  const limited = limitGridRows(result, 5)
+  assert.equal(limited.rows.length, 2)
+  assert.equal(limited.hidden, 10)
+  assert.equal(limited.cells, 4)
+  assert.equal(limitGridRows(result).rows.length, 12)
+  assert.equal(limitGridRows({ rows: [], columns: [] }).hidden, 0)
+  const safe = safeFilenamePart('  bad/:*?"<>|\\.db  ')
+  assert.equal(/[/\\:*?"<>|]/.test(safe), false)
+  assert.ok(safeFilenamePart('x'.repeat(200)).length <= 80)
+  assert.equal(typeof connectionSummary({ kind: 'sqlite', sqlitePath: 'data/a.db' }), 'string')
+  assert.equal(typeof connectionSummary({ kind: 'postgres', host: 'localhost', port: 5432, database: 'app', username: 'reader' }), 'string')
+  assert.equal(catalogTableCount({ schemas: [{ tables: [{}, {}] }, { tables: [{}] }] }), 3)
+  assert.equal(catalogTableCount(null), 0)
+})

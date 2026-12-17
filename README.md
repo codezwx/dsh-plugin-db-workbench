@@ -1,6 +1,10 @@
 # 数据库工作台 · DeepSeek Harness 插件
 
-在 DeepSeek Harness（DSH）侧栏中提供一个**只读**数据库工作台：浏览已注册工作区的 SQLite、PostgreSQL 和 MySQL 数据源，展开表/视图及列，运行单条只读 SQL，并以有界结果网格查看、分页、复制或导出合成数据。首版已在 DSH `0.3.0-rc.3` 的隔离 `web` profile 中实际安装和操作验证；**尚未公开发布到 npm 或任何插件市场**。
+在 DeepSeek Harness（DSH）侧栏中提供一个**只读**数据库工作台：浏览已注册工作区的 SQLite、PostgreSQL 和 MySQL 数据源，展开表/视图及列，运行单条只读 SQL，并以有界结果网格查看、分页、复制或导出查询结果（验证使用合成数据）。首版已在 DSH `0.3.0-rc.3` 的隔离 `web` profile 中实际安装和操作验证。
+
+- GitHub 开源仓库：<https://github.com/codez-yydd/dsh-plugin-db-workbench>
+- npm 包：<https://www.npmjs.com/package/dsh-plugin-db-workbench>
+- 首版版本：`0.1.0`（tag `v0.1.0`），MIT 许可
 
 > 只读是产品边界，不是“数据库管理员”替代品。请为网络数据库使用数据库自身的最小权限只读账号。首版不执行写入、DDL、多语句、存储过程或管理命令。
 
@@ -14,11 +18,23 @@
 | Node | `>=24.10.0`；SQLite 使用内置 `node:sqlite`，不编译原生模块 |
 | PostgreSQL 客户端 | `pg@8.23.1` + `pg-cursor@2.22.1`（纯 JS） |
 | MySQL 客户端 | `mysql2@3.27.0`（纯 JS） |
-| 仓库 | `https://github.com/codez-yydd/dsh-plugin-db-workbench`（本地初始化，未推送） |
+| 仓库 / npm | [codez-yydd/dsh-plugin-db-workbench](https://github.com/codez-yydd/dsh-plugin-db-workbench) / [dsh-plugin-db-workbench](https://www.npmjs.com/package/dsh-plugin-db-workbench) |
 
 DSH 桌面/CLI 的 Electron 内置 Node（本次为 Electron `44.11.5` 的 run-as-node，Node `24.22.3`）满足此要求。普通 PATH 中的 Node 20 只能运行静态/前端语法检查，不能运行真实 SQLite 测试。PNPM 若由 Node 20 执行，安装本包时可能仅给出 `engines.node` 警告；实际数据库驱动由 DSH Host 的 Node 24 进程启动。
 
-## 安装（本地包，未发布）
+## 安装
+
+### 从 npm 安装（推荐）
+
+在已安装 DSH 的环境中，通过 DSH 插件命令把官方 npm 包安装到你的**实际 profile**（将 `<实际 profile>` 替换为 `web`、桌面 profile 名等实际值，不要把占位符原样输入）：
+
+```powershell
+dsh plugin --profile <实际 profile> add dsh-plugin-db-workbench
+```
+
+也可以在 DSH 的插件管理界面从 npm/本地目录/本地 tarball 安装。首次打开 DSH Web 时可能需要先点预览说明的「继续」，再按 `Escape` 关闭登录/API Key 引导；使用本地只读工作台不需要配置模型密钥。
+
+### 从本地 tarball 或源码安装
 
 在项目根目录生成 tarball：
 
@@ -33,11 +49,11 @@ npm pack
 $env:DSH_HOME = 'D:\temp\db-workbench-dsh-home'
 # 启动本地 DSH CLI 的方式取决于你的安装；本仓库验证时使用 DSH 安装目录下的 lib/bin.js
 # 和 DSH Electron 可执行文件（ELECTRON_RUN_AS_NODE=1）。
-dsh plugin --profile web add D:\path\to\dsh-plugin-db-workbench-0.1.0.tgz
+dsh plugin --profile <实际 profile> add D:\path\to\dsh-plugin-db-workbench-0.1.0.tgz
 dsh --profile web --host 127.0.0.1 --port 51731 --no-open
 ```
 
-也可以在 DSH 的插件管理界面从本地目录或本地 tarball 安装。不要把本目录直接复制到 `DSH_HOME` 内。首次打开 DSH Web 时可能需要先点预览说明的「继续」，再按 `Escape` 关闭登录/API Key 引导；使用本地只读工作台不需要配置模型密钥。
+不要把本目录直接复制到 `DSH_HOME` 内。Tarball 用于离线/可复现安装或审阅；上面的 npm 安装命令使用官方 registry 发布的同一版本源码。
 
 ### Host 数据写在哪里
 
@@ -83,12 +99,12 @@ Host 只持久化非秘密连接元数据到 `connections.json`：
 
 - 每次操作独立 `pg.Client` 连接；密码通过异步密码回调显式提供，避免 `pg` 在空密码时读取 `PGPASSWORD`/`pgpass`。子进程环境过滤 `PG*`、`MYSQL*`、`NODE_OPTIONS`、`NODE_PATH`。
 - 每连接执行只读事务（`BEGIN TRANSACTION READ ONLY`）、本地 `statement_timeout`/`lock_timeout`/`idle_in_transaction_session_timeout`，核对 `SHOW transaction_read_only = on`；读取用限量游标，finally 回滚并结束连接。
-- TLS 模式首版只有 `verify-full`（默认，`rejectUnauthorized: true`、最低 TLS 1.2、校验主机名/CA）和 `disable`。不提供不校验证书的 `require` 模式。使用系统信任库，UI 不提供自定义 CA/客户端证书。
+- TLS 模式首版只有 `verify-full`（默认，`rejectUnauthorized: true`、最低 TLS 1.2、校验主机名与证书链）和 `disable`。不提供不校验证书的 `require` 模式。证书信任遵循 **Node TLS 信任配置**（由 Node 的 `rejectUnauthorized` 与信任 CA 配置决定，不等同于“必然使用系统信任库”）；UI 不提供自定义 CA/客户端证书或额外信任开关。
 
 ### MySQL
 
 - 每次操作独立 `mysql2` 回调连接，显式 `multipleStatements: false`；先 `SET SESSION TRANSACTION READ ONLY`，再 `START TRANSACTION READ ONLY` 并核对 `@@transaction_read_only = 1`；设置会话 `max_execution_time`，读取达到上限即销毁连接停止继续取数。
-- TLS 首版只有默认 `verify-full`（身份校验、`rejectUnauthorized: true`）和 `disable`。**关闭 TLS 时凭据与结果明文传输**；MySQL 8 的 `caching_sha2_password` 在关闭 TLS 时不会自动向未受信服务器索取 RSA 公钥，应启用 `verify-full`，或为只读账号使用 `mysql_native_password`（仅在确有需要时）。不要为此降低服务器认证安全。
+- TLS 首版只有默认 `verify-full`（身份校验、`rejectUnauthorized: true`，证书信任遵循 Node TLS 信任配置）和 `disable`。**关闭 TLS 时凭据与结果明文传输**；MySQL 8 的 `caching_sha2_password` 在关闭 TLS 时不会自动向未受信服务器索取 RSA 公钥。遇到该认证/TLS 限制时，应优先启用更安全的 `verify-full` 并为服务器配置受信的 Node TLS 证书链，不要关闭证书校验或降低认证安全。UI 在关闭 TLS 时也会提示该限制。
 - 目录只列出非系统 schema/表/视图/列；表数据使用标识符引号与参数化 LIMIT/OFFSET。
 
 ### 密码与存储
@@ -155,7 +171,7 @@ $env:ELECTRON_RUN_AS_NODE = '1'
 - `test/client.test.js`：用最小 React mock 验证 `inject`、三个注册项及选项、快捷 HOC 渲染与 `selectPanel('db-workbench')` 同一目标、中英字典全部 key/占位符一致、无危险 HTML、无硬编码色值且仅引用允许的 DSH/局部 CSS 变量；CSV/TSV 公式防护、NULL/数字/引号/换行/制表符、网格渲染上限辅助函数。
 - `test/unit.test.js`：公开元数据/图标/locale/数据目录解析（含 `DSH_HOME` 回退）；API 严格字段白名单/请求大小/错误码/非 2xx 泛化/无 CORS；连接输入主机、端口、路径、TLS 模式校验；各方言只读 SQL 门与危险函数/注释；结果大整数、NULL、截断与预算；500 条存储读写上限与失败不覆盖；工作区隔离、密码目标作用域/清除/不落盘/不回显/不跨目标复用、在途操作清理与 `dispose`。
 - `test/sqlite.test.js`：真实 `node:sqlite` 合成 fixture 的 test/save/list、表/视图/列目录、分页表数据、重复列、NULL、大整数、允许的 CTE/窗口/JSON 函数；写入/DDL/ATTACH/PRAGMA/多语句/危险函数全部拒绝且文件哈希与字节不变；路径逃逸、跨工作区不存在、真实 API 路由、坏存储拒绝、重启后无密码但元数据保留；350ms 无终止递归 CTE 硬超时终止 worker 并随后成功查询。Windows 下测试环境不允许创建文件符号链接时该子断言会明确诊断；真实 Windows junction containment 已由独立复核验证。
-- 默认自动测试不启动网络数据库服务；PG/MySQL 驱动核心路径（真实连接、目录、表数据分页、只读查询与拒绝）由独立复核分别在本机隔离临时 MySQL 8.0.46 实例与 PostgreSQL wire 兼容的 PGlite TCP 服务中验证。没有使用原生 PostgreSQL 服务器或真实 TLS 证书端点做端到端验证；相应 TLS 握手仅按驱动配置审查，发布前仍应按目标部署环境补验。
+- 默认自动测试不启动网络数据库服务；PG/MySQL 驱动核心路径（真实连接、目录、表数据分页、只读查询与拒绝）由独立复核分别在本机隔离临时 MySQL 8.0.46 实例与 **PGlite PostgreSQL wire 兼容服务**中验证。**PGlite wire 实测不等同于原生 PostgreSQL 服务器实测**；本次没有使用原生 PostgreSQL 服务器或真实 TLS 证书端点做端到端验证，相应 TLS 握手仅按驱动配置审查，使用方仍应在目标部署环境验证。真实 Windows junction containment 由独立复核验证；本机普通测试触发符号链接权限诊断时不影响该结论。
 
 最近一次本机结果：`npm run check`（16 个源码文件）通过；`test:node20` 在 Node `20.19.4` 通过；完整套件在 DSH Electron Node `24.22.3` 下通过（17 项，含真实 SQLite 和超时）。
 
@@ -175,4 +191,9 @@ $env:ELECTRON_RUN_AS_NODE = '1'
 
 截图为隔离合成数据，不包含真实业务内容；证据文件位于项目忽略目录 `.tmp`（不提交、不随 tarball 发布）。
 
-**未完成/受限声明**：未公开发布；未推送到远端；暗色主题、390px 手机宽度、真实 PostgreSQL 8/15 原生服务器与真实 TLS 证书握手验收不在本次环境证据中；网络驱动默认自动测试与真实交易型数据库压力/并发不在首版范围。发布/推送需后续明确授权并在同会话完成审阅。
+### 验证范围与已知限制
+
+- 已实测：真实 SQLite（`node:sqlite` 3.54.1）、隔离 MySQL 8.0.46、PGlite PostgreSQL wire 兼容服务、真实 Windows junction containment、DSH 双原生入口、匿名 401、最终 tarball 的真实页面 SQLite 流程与延迟取消恢复。PGlite wire 测试不代表原生 PostgreSQL 存储引擎、真实运维环境或全部服务器版本。
+- 未完整验收：真实 PostgreSQL 原生服务器（如 PostgreSQL 8/15 等版本）、真实 TLS 证书端点握手、暗色主题、极窄手机宽度（如 390px）和屏幕阅读器人工验收。TLS 路径目前依据驱动配置、单元测试和代码审查判断，不应视为真实 TLS 端点实测。
+- 默认自动测试不启动交易型网络数据库压力/并发；首版不覆盖写入、DDL、事务管理、原生编译依赖、所有厂商扩展类型、SSH 隧道或自定义 CA/双向 TLS。
+- 发布后的源码、问题和版本说明以 GitHub 仓库与 npm 页面为准；本地 `.tmp` 验证证据不随 npm 包或 Git 提交分发。

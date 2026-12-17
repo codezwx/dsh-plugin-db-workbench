@@ -2,7 +2,7 @@
 
 在 DeepSeek Harness（DSH）中提供数据库工作台：按工作区注册 SQLite、PostgreSQL 和 MySQL 数据源，按引擎懒加载真实对象，安全浏览受控的表数据，用统一数据提取器复制/导出，并在隔离任务中执行整库原生导出、导入和 SQL 文件。
 
-本仓库当前是**待审查、尚未发布的 `0.2.0-dev.3` 本地预览**：只做本地打包、隔离验收与审查交付；不推送、不发布 npm、不移动 tag、不安装到桌面 profile。已发布公开基线仍是 `0.1.0`。上一版预览 `0.2.0-dev.2` 已解除只读产品限制，本版保留最小权限账号、单条自动提交读写 SQL 的能力，并新增以下四组能力。
+`0.2.0-dev.3` 是 `0.2.0` 系列的公开预览版，通过 npm 的 `next` 标签安装。稳定版 `latest` 为 `0.1.0`。上一版预览 `0.2.0-dev.2` 已解除只读产品限制，本版保留最小权限账号、单条自动提交读写 SQL 的能力，并新增以下四组能力。
 
 ## 包与兼容性
 
@@ -20,13 +20,21 @@
 
 ## 安装与本地打包
 
+在 DSH 插件管理中安装 `dsh-plugin-db-workbench@next`。也可以下载指定版本的包，再在插件管理中安装本地 `.tgz`：
+
+```powershell
+npm pack dsh-plugin-db-workbench@0.2.0-dev.3
+```
+
+从源码打包：
+
 ```powershell
 npm run build:client
 npm pack
 # 当前预览产物：dsh-plugin-db-workbench-0.2.0-dev.3.tgz
 ```
 
-只安装到**独立测试 profile**，不要覆盖生产桌面 profile。启动隔离 DSH 时必须显式覆盖 `DSH_HOME`、`DSH_PROFILE`、`DSH_PROFILE_DIR`（以及测试进程的 `ELECTRON_RUN_AS_NODE=1`）；仅覆盖 `DSH_HOME` 可能继承桌面 `DSH_PROFILE_DIR` 而写入真实 profile。Host 连接元数据保存在 profile 的 `plugin-data/dsh-plugin-db-workbench/connections.json`，密码只在 Host 进程内存中。
+启动独立测试 profile 时，显式设置 `DSH_HOME`、`DSH_PROFILE` 和 `DSH_PROFILE_DIR`（以及测试进程的 `ELECTRON_RUN_AS_NODE=1`）。仅设置 `DSH_HOME` 可能继承桌面 `DSH_PROFILE_DIR`。Host 连接元数据保存在 profile 的 `plugin-data/dsh-plugin-db-workbench/connections.json`，密码只在 Host 进程内存中。
 
 ## 入口、连接与信任边界
 
@@ -109,4 +117,4 @@ $env:ELECTRON_RUN_AS_NODE = '1'
 & $env:DSH_NODE_EXECUTABLE --test test/unit.test.js test/sqlite.test.js test/backend-v2.test.js test/backend-v3.test.js test/backend-v4.test.js test/native-transfer.test.js test/client.test.js test/editor.test.js
 ```
 
-真实 DSH 预览截图、临时数据库/端口与测试 profile 仅位于 `.tmp` 或系统临时隔离目录；交付前停止本轮自建服务并核对桌面 profile 未被修改。本版未提交 git，未推送、未发布 npm、未改 tag。
+真实 DSH 预览截图、临时数据库和测试 profile 保存在隔离目录中。测试数据和本机配置不随 npm 包分发。

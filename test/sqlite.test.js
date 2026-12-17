@@ -27,11 +27,11 @@ async function fixture(t) {
 
 const sqliteDraft = { kind: 'sqlite', name: 'Synthetic SQLite', sqlitePath: 'data/synthetic.db' }
 
-test('real SQLite: test/save/list, catalog tables/views/columns, paginated table data, duplicates/NULL/big integers, read-only file', async (t) => {
+test('real SQLite: test/save/list, catalog tables/views/columns, paginated table data, duplicates/NULL/big integers, SELECT leaves file unchanged', async (t) => {
   const { wsA, wsB, fileA, service, dataDirectory } = await fixture(t)
   const beforeHash = await hashFile(fileA)
   const tested = await service.test(wsA.id, null, sqliteDraft)
-  assert.equal(tested.readOnly, true)
+  assert.equal(Object.hasOwn(tested, 'readOnly'), false)
   assert.match(tested.serverVersion, /^SQLite 3\./)
   const saved = await service.save(wsA.id, null, sqliteDraft)
   assert.equal(saved.kind, 'sqlite')
@@ -46,6 +46,7 @@ test('real SQLite: test/save/list, catalog tables/views/columns, paginated table
   assert.equal(catalog.kind, 'sqlite')
   assert.equal(catalog.schemas.length, 1)
   assert.equal(catalog.schemas[0].name, 'main')
+  assert.deepEqual(catalog.schemas[0].routines, [])
   const names = catalog.schemas[0].tables.map((entry) => [entry.name, entry.type])
   assert.deepEqual(names, [['empty_table', 'table'], ['item_names', 'view'], ['items', 'table']])
   const items = catalog.schemas[0].tables.find((entry) => entry.name === 'items')
@@ -103,58 +104,160 @@ test('real SQLite: test/save/list, catalog tables/views/columns, paginated table
   assert.equal((await readdir(dataDirectory)).filter((name) => name.endsWith('.tmp')).length, 0)
 })
 
-test('real SQLite read-only boundary: writes, DDL, ATTACH, PRAGMA, dangerous functions and multi-statements are refused', async (t) => {
-  const { wsA, fileA, service } = await fixture(t)
+test('real SQLite write execution: DML/DDL/PRAGMA/triggers work; constraints, FK violations, transactions, multi-statements, ATTACH/DETACH/VACUUM INTO and extensions are refused', async (t) => {
+  const { wsA, service } = await fixture(t)
   const saved = await service.save(wsA.id, null, sqliteDraft)
-  const beforeHash = await hashFile(fileA)
-  const beforeBytes = await readFile(fileA)
-  const attempts = [
-    ['INSERT INTO items(name) VALUES (\'hacked\')', 'SQL_NOT_READ_ONLY'],
-    ['UPDATE items SET name = \'hacked\'', 'SQL_NOT_READ_ONLY'],
-    ['DELETE FROM items', 'SQL_NOT_READ_ONLY'],
-    ['CREATE TABLE hacked(x)', 'SQL_NOT_READ_ONLY'],
-    ['DROP TABLE items', 'SQL_NOT_READ_ONLY'],
-    ['ALTER TABLE items ADD COLUMN hacked TEXT', 'SQL_NOT_READ_ONLY'],
-    ['ATTACH DATABASE \'other.db\' AS other', 'SQL_NOT_READ_ONLY'],
-    ['DETACH DATABASE main', 'SQL_NOT_READ_ONLY'],
-    ['PRAGMA table_info(items)', 'SQL_NOT_READ_ONLY'],
-    ['VACUUM', 'SQL_NOT_READ_ONLY'],
-    ['REINDEX', 'SQL_NOT_READ_ONLY'],
-    ['ANALYZE', 'SQL_NOT_READ_ONLY'],
-    ['BEGIN', 'SQL_NOT_READ_ONLY'],
-    ['COMMIT', 'SQL_NOT_READ_ONLY'],
-    ['SELECT 1; DELETE FROM items', 'SQL_MULTIPLE_STATEMENTS'],
-    ['SELECT 1; SELECT 2', 'SQL_MULTIPLE_STATEMENTS'],
-    ['WITH x AS (SELECT 1) UPDATE items SET name = \'hacked\'', 'READ_ONLY_DENIED'],
-    ['WITH x AS (SELECT 1) DELETE FROM items', 'READ_ONLY_DENIED'],
-    ['SELECT load_extension(\'evil\')', ['READ_ONLY_DENIED', 'DB_ERROR']],
-    ['SELECT readfile(\'data/synthetic.db\')', ['READ_ONLY_DENIED', 'DB_ERROR']],
-    ['SELECT writefile(\'data/pwned.db\', \'x\')', ['READ_ONLY_DENIED', 'DB_ERROR']],
-    ['SELECT edit(\'items\', 1, \'name\', \'x\')', ['READ_ONLY_DENIED', 'DB_ERROR']],
-    ['SELECT * FROM pragma_table_xinfo(\'items\')', 'READ_ONLY_DENIED'],
-    ['SELECT * FROM pragma_database_list', 'READ_ONLY_DENIED'],
-    ['EXPLAIN DELETE FROM items', 'READ_ONLY_DENIED'],
-    ['SELECT * FROM pragma_table_info(\'items\')', 'READ_ONLY_DENIED'],
-  ]
-  for (const [sql, code] of attempts) {
-    await assert.rejects(() => service.query(wsA.id, saved.id, { sql }), (error) => {
-      assert.ok(Array.isArray(code) ? code.includes(error.code) : error.code === code, `${sql}: got ${error.code}`)
-      return true
-    })
-  }
-  assert.equal(await hashFile(fileA), beforeHash)
-  assert.ok((await readFile(fileA)).equals(beforeBytes))
-  await assert.rejects(() => access(join(wsA.path, 'data', 'pwned.db')))
-  const after = await service.query(wsA.id, saved.id, { sql: 'SELECT count(*) AS n FROM items' })
-  assert.deepEqual(after.rows, [[4]])
-  assert.deepEqual((await service.query(wsA.id, saved.id, { sql: 'SELECT count(*) AS n FROM items WHERE id > 1' })).rows, [[3]])
-  const cteCount = await service.query(wsA.id, saved.id, {
-    sql: 'WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 4) SELECT count(*) AS n FROM c',
+
+  // SELECT shape gains command metadata without read-only flags.
+  const selected = await service.query(wsA.id, saved.id, { sql: 'SELECT count(*) AS n FROM items' })
+  assert.deepEqual(selected.rows, [[4]])
+  assert.equal(selected.hasResultSet, true)
+  assert.equal(selected.command, 'SELECT')
+  assert.equal(selected.resultSetCount, 1)
+  assert.equal(selected.rowCount, 1)
+  assert.equal(Object.hasOwn(selected, 'readOnly'), false)
+  assert.equal(Object.hasOwn(selected, 'affectedRows'), false)
+
+  // INSERT/UPDATE/DELETE execute and autocommit immediately.
+  let write = await service.query(wsA.id, saved.id, { sql: "INSERT INTO items(name, active) VALUES ('written', 1)" })
+  assert.equal(write.hasResultSet, false)
+  assert.equal(write.command, 'INSERT')
+  assert.equal(write.affectedRows, 1)
+  assert.equal(typeof write.insertId, 'number')
+  assert.deepEqual(write.rows, [])
+  assert.deepEqual(write.columns, [])
+  assert.equal(write.rowCount, 0)
+  assert.deepEqual((await service.query(wsA.id, saved.id, { sql: "SELECT count(*) AS n FROM items WHERE name = 'written'" })).rows, [[1]])
+
+  write = await service.query(wsA.id, saved.id, { sql: "UPDATE items SET note = 'changed' WHERE name = 'written'" })
+  assert.equal(write.command, 'UPDATE')
+  assert.equal(write.affectedRows, 1)
+  assert.equal(Object.hasOwn(write, 'insertId'), false)
+  assert.equal(write.hasResultSet, false)
+  write = await service.query(wsA.id, saved.id, { sql: "DELETE FROM items WHERE name = 'written'" })
+  assert.equal(write.command, 'DELETE')
+  assert.equal(write.affectedRows, 1)
+  assert.deepEqual((await service.query(wsA.id, saved.id, { sql: 'SELECT count(*) AS n FROM items' })).rows, [[4]])
+
+  // DDL and PRAGMA statements are allowed.
+  write = await service.query(wsA.id, saved.id, { sql: 'CREATE TABLE scratch(id INTEGER PRIMARY KEY, label TEXT NOT NULL)' })
+  assert.equal(write.command, 'CREATE')
+  assert.equal(write.hasResultSet, false)
+  await service.query(wsA.id, saved.id, { sql: 'ALTER TABLE scratch ADD COLUMN extra TEXT' })
+  const pragma = await service.query(wsA.id, saved.id, { sql: 'PRAGMA table_info(scratch)' })
+  assert.equal(pragma.command, 'PRAGMA')
+  assert.equal(pragma.hasResultSet, true)
+  assert.deepEqual(pragma.rows.map((row) => row[1]), ['id', 'label', 'extra'])
+  const xinfo = await service.query(wsA.id, saved.id, { sql: "SELECT * FROM pragma_table_xinfo('items')" })
+  assert.equal(xinfo.hasResultSet, true)
+  assert.ok(xinfo.rows.length >= 7)
+  assert.deepEqual((await service.query(wsA.id, saved.id, { sql: 'SELECT * FROM pragma_database_list' })).rows.map((row) => row[1]), ['main'])
+
+  // SQLite trigger ... BEGIN ...; ...; END executes as one statement and its body writes.
+  await service.query(wsA.id, saved.id, { sql: 'CREATE TABLE audit(message TEXT)' })
+  write = await service.query(wsA.id, saved.id, {
+    sql: "CREATE TRIGGER items_audit AFTER INSERT ON items BEGIN INSERT INTO audit(message) VALUES (CASE WHEN new.active = 1 THEN 'active' ELSE 'inactive' END); UPDATE scratch SET extra = 'touched'; END",
   })
-  assert.deepEqual(cteCount.rows, [[4]])
-  const views = await service.query(wsA.id, saved.id, { sql: 'SELECT type, name FROM sqlite_schema ORDER BY name' })
-  assert.ok(!views.rows.some((row) => row[1] === 'hacked'))
-  assert.equal(await hashFile(fileA), beforeHash)
+  assert.equal(write.command, 'CREATE')
+  await service.query(wsA.id, saved.id, { sql: "INSERT INTO items(name, active) VALUES ('triggered', 1)" })
+  assert.deepEqual((await service.query(wsA.id, saved.id, { sql: 'SELECT message FROM audit' })).rows, [['active']])
+
+  // Constraint failures are real errors (never reported as success) and leave no row behind.
+  await assert.rejects(
+    () => service.query(wsA.id, saved.id, { sql: "INSERT INTO items(name, active) VALUES (NULL, 1)" }),
+    (error) => error.code === 'DB_CONSTRAINT_VIOLATION' && error.status === 409,
+  )
+  await service.query(wsA.id, saved.id, { sql: 'CREATE TABLE unique_values(v TEXT UNIQUE)' })
+  await service.query(wsA.id, saved.id, { sql: "INSERT INTO unique_values(v) VALUES ('dup')" })
+  await assert.rejects(
+    () => service.query(wsA.id, saved.id, { sql: "INSERT INTO unique_values(v) VALUES ('dup')" }),
+    (error) => error.code === 'DB_CONSTRAINT_VIOLATION',
+  )
+  // Foreign keys are enforced on this write-capable connection.
+  await service.query(wsA.id, saved.id, { sql: 'CREATE TABLE parent(id INTEGER PRIMARY KEY)' })
+  await service.query(wsA.id, saved.id, { sql: 'CREATE TABLE child(id INTEGER PRIMARY KEY, parent_id INTEGER NOT NULL REFERENCES parent(id))' })
+  await assert.rejects(
+    () => service.query(wsA.id, saved.id, { sql: 'INSERT INTO child(parent_id) VALUES (999)' }),
+    (error) => error.code === 'DB_CONSTRAINT_VIOLATION',
+  )
+  assert.deepEqual((await service.query(wsA.id, saved.id, { sql: 'SELECT count(*) AS n FROM child' })).rows, [[0]])
+  await service.query(wsA.id, saved.id, { sql: 'INSERT INTO parent(id) VALUES (1)' })
+  write = await service.query(wsA.id, saved.id, { sql: 'INSERT INTO child(parent_id) VALUES (1)' })
+  assert.equal(write.affectedRows, 1)
+  await assert.rejects(
+    () => service.query(wsA.id, saved.id, { sql: 'DELETE FROM parent WHERE id = 1' }),
+    (error) => error.code === 'DB_CONSTRAINT_VIOLATION',
+  )
+  assert.deepEqual((await service.query(wsA.id, saved.id, { sql: 'SELECT count(*) AS n FROM parent' })).rows, [[1]])
+
+  // DML ... RETURNING drains past the display limit, returns bounded rows and real affectedRows,
+  // and every later row's write is committed (the iterator is never closed early).
+  await service.query(wsA.id, saved.id, { sql: 'CREATE TABLE returning_rows(id INTEGER PRIMARY KEY, value INTEGER)' })
+  await service.query(wsA.id, saved.id, { sql: 'INSERT INTO returning_rows(value) VALUES (1),(2),(3),(4),(5)' })
+  const returning = await service.query(wsA.id, saved.id, {
+    sql: 'UPDATE returning_rows SET value = value + 10 RETURNING id, value',
+    maxRows: 2,
+  })
+  assert.equal(returning.hasResultSet, true)
+  assert.equal(returning.command, 'UPDATE')
+  assert.equal(returning.rowCount, 2)
+  assert.equal(returning.rows.length, 2)
+  assert.equal(returning.truncated, true)
+  assert.equal(returning.affectedRows, 5)
+  assert.deepEqual(returning.rows, [[1, 11], [2, 12]])
+  assert.deepEqual(
+    (await service.query(wsA.id, saved.id, { sql: 'SELECT value FROM returning_rows ORDER BY id' })).rows,
+    [[11], [12], [13], [14], [15]],
+  )
+  const insertReturning = await service.query(wsA.id, saved.id, {
+    sql: 'INSERT INTO returning_rows(value) VALUES (20),(21),(22) RETURNING id, value',
+    maxRows: 1,
+  })
+  assert.equal(insertReturning.command, 'INSERT')
+  assert.equal(insertReturning.hasResultSet, true)
+  assert.equal(insertReturning.rowCount, 1)
+  assert.equal(insertReturning.truncated, true)
+  assert.equal(insertReturning.affectedRows, 3)
+  assert.equal(typeof insertReturning.insertId, 'number')
+  assert.deepEqual((await service.query(wsA.id, saved.id, { sql: 'SELECT count(*) AS n FROM returning_rows' })).rows, [[8]])
+
+  // Explicit transaction control, multi-statements and SQLite file-boundary statements are refused.
+  for (const [sql, code] of [
+    ['BEGIN', 'SQL_TRANSACTION_UNSUPPORTED'],
+    ['COMMIT', 'SQL_TRANSACTION_UNSUPPORTED'],
+    ['ROLLBACK', 'SQL_TRANSACTION_UNSUPPORTED'],
+    ['SAVEPOINT a', 'SQL_TRANSACTION_UNSUPPORTED'],
+    ['RELEASE SAVEPOINT a', 'SQL_TRANSACTION_UNSUPPORTED'],
+    ['INSERT INTO items(name) VALUES (\'partial\'); DELETE FROM items', 'SQL_MULTIPLE_STATEMENTS'],
+    ['SELECT 1; SELECT 2', 'SQL_MULTIPLE_STATEMENTS'],
+    ['ATTACH DATABASE \'other.db\' AS other', 'SQL_FORBIDDEN_STATEMENT'],
+    ['DETACH DATABASE main', 'SQL_FORBIDDEN_STATEMENT'],
+    ['VACUUM INTO \'copy.db\'', 'SQL_FORBIDDEN_STATEMENT'],
+  ]) {
+    await assert.rejects(() => service.query(wsA.id, saved.id, { sql }), (error) => error.code === code, sql)
+  }
+  assert.deepEqual((await service.query(wsA.id, saved.id, { sql: "SELECT count(*) AS n FROM items WHERE name = 'partial'" })).rows, [[0]])
+  await assert.rejects(() => access(join(wsA.path, 'data', 'other.db')))
+  await assert.rejects(() => access(join(wsA.path, 'data', 'copy.db')))
+  await assert.rejects(() => access(join(wsA.path, 'data', 'pwned.db')))
+  // load_extension and file helper functions are not usable; extension loading stays disabled.
+  await assert.rejects(
+    () => service.query(wsA.id, saved.id, { sql: "SELECT load_extension('evil')" }),
+    (error) => ['DB_ERROR', 'DB_PERMISSION_DENIED'].includes(error.code),
+  )
+  for (const sql of ["SELECT readfile('data/synthetic.db')", "SELECT writefile('data/pwned.db', 'x')", "SELECT edit('items', 1, 'name', 'x')"]) {
+    await assert.rejects(() => service.query(wsA.id, saved.id, { sql }), (error) => ['DB_ERROR', 'DB_PERMISSION_DENIED'].includes(error.code), sql)
+  }
+  await assert.rejects(() => access(join(wsA.path, 'data', 'pwned.db')))
+
+  // EXPLAIN, VACUUM, REINDEX and ANALYZE are ordinary allowed statements; EXPLAIN writes nothing.
+  const explained = await service.query(wsA.id, saved.id, { sql: 'EXPLAIN DELETE FROM items' })
+  assert.equal(explained.hasResultSet, true)
+  assert.deepEqual((await service.query(wsA.id, saved.id, { sql: 'SELECT count(*) AS n FROM items' })).rows, [[5]])
+  await service.query(wsA.id, saved.id, { sql: 'VACUUM' })
+  await service.query(wsA.id, saved.id, { sql: 'REINDEX' })
+  await service.query(wsA.id, saved.id, { sql: 'ANALYZE' })
+  assert.deepEqual((await service.query(wsA.id, saved.id, { sql: 'SELECT count(*) AS n FROM items' })).rows, [[5]])
 })
 
 test('real SQLite path/work-space isolation, API route, corrupt-store refusal and persistence without secrets', async (t) => {
@@ -203,9 +306,13 @@ test('real SQLite path/work-space isolation, API route, corrupt-store refusal an
   const queryResponse = await request({ action: 'query', workspaceId: wsA.id, connectionId: saved.id, sql: 'SELECT name FROM items WHERE id = 1' })
   assert.equal(queryResponse.status, 200)
   assert.deepEqual((await queryResponse.json()).data.rows, [['alpha']])
-  const deniedResponse = await request({ action: 'query', workspaceId: wsA.id, connectionId: saved.id, sql: 'DELETE FROM items' })
-  assert.equal(deniedResponse.status, 400)
-  assert.equal((await deniedResponse.json()).error.code, 'SQL_NOT_READ_ONLY')
+  const writeResponse = await request({ action: 'query', workspaceId: wsA.id, connectionId: saved.id, sql: 'DELETE FROM items WHERE id = 4' })
+  assert.equal(writeResponse.status, 200)
+  const writeData = (await writeResponse.json()).data
+  assert.equal(writeData.command, 'DELETE')
+  assert.equal(writeData.hasResultSet, false)
+  assert.equal(writeData.affectedRows, 1)
+  assert.equal(Object.hasOwn(writeData, 'readOnly'), false)
 
   await service.dispose()
   const savedFile = join(dataDirectory, 'connections.json')
@@ -218,7 +325,7 @@ test('real SQLite path/work-space isolation, API route, corrupt-store refusal an
   assert.equal(persisted.connections.length, 1)
   assert.equal(persisted.connections[0].id, saved.id)
   const afterRestart = await reopened.query(wsA.id, saved.id, { sql: 'SELECT count(*) FROM items' })
-  assert.deepEqual(afterRestart.rows, [[4]])
+  assert.deepEqual(afterRestart.rows, [[3]])
 
   const badDir = join(root, 'corrupt-data')
   const { mkdir } = await import('node:fs/promises')

@@ -118,7 +118,11 @@ test('client dictionaries have exact key parity, interpolate safely, and include
     'databasesLoading', 'databasesFailed', 'searchDatabases', 'databasePageSummary', 'objectsLoading', 'columnsLoading',
     'sqlContext', 'completionError', 'editorCompletionHint', 'error.DB_NO_DATABASE_SELECTED',
   ]) assert.ok(key in zh, key)
-  assert.equal(zh.readOnly, '只读查询')
+  assert.equal('readOnly' in zh, false)
+  assert.equal('readOnlyBoundaryNote' in zh, false)
+  assert.equal('error.READ_ONLY_DENIED' in zh, false)
+  assert.match(zh.executionNote, /自动提交/)
+  assert.match(en.executionNote, /autocommit/i)
   assert.equal('quickOpen' in zh, false)
   assert.equal('quickLabel' in zh, false)
   const clientSource = readFileSync(new URL('../src/client.js', import.meta.url), 'utf8')
@@ -129,6 +133,7 @@ test('client dictionaries have exact key parity, interpolate safely, and include
   assert.equal(clientSource.includes('restoreCanceledShared'), true)
   assert.equal(/dbw-quick-entry|dbw-quick-rail|sidebar\.session\.action|QuickEntry|function QuickWithLocale/.test(clientSource), false)
   assert.equal(/function MainPage\(|function SourceTree\(/.test(clientSource), false)
+  assert.equal(/dbw-readonly-badge|READ_ONLY_DENIED|只读查询|只读 SQL|readOnlyBoundaryNote/.test(clientSource), false)
   // No DOM injection or hardcoded color literals in our authored modules.
   for (const authored of [clientSource, editorSource]) {
     assert.equal(/dangerouslySetInnerHTML|insertAdjacentHTML|document\.write/.test(authored), false)
@@ -142,7 +147,21 @@ test('client dictionaries have exact key parity, interpolate safely, and include
     '--dsh-frame-top-clearance',
   ])
   for (const name of cssVars) assert.ok(allowedDsh.has(name) || name.startsWith('--dbw-'), `unexpected color/token variable ${name}`)
-  assert.match(clientSource, /\.dbw-root,\s*\.dbw-modal-backdrop\s*\{/)
+  assert.match(clientSource, /\.dbw-root,\s*\.dbw-modal-backdrop,\s*\.dbw-menu-layer\s*\{/)
+  for (const action of [
+    'actionNewConsole', 'actionOpenSqlFile', 'actionRefreshConnection', 'actionRefreshDatabase', 'actionRefreshSchema',
+    'actionViewDdl', 'actionCopyDdl', 'actionCopyQualifiedName', 'actionGenerateSelect', 'actionGenerateCreateTable',
+    'actionGenerateCreateView', 'actionGenerateDropTable', 'onOpenRoutine', 'onContextMenu: buildContextMenu',
+  ]) assert.ok(clientSource.includes(action), action)
+  // Regression: left-clicking a table/view expands it and requests its columns
+  // through the shared identity-keyed cache; idle never masquerades as loading.
+  const openTableSource = clientSource.slice(clientSource.indexOf('function openTable('), clientSource.indexOf('function retryMeta('))
+  assert.match(openTableSource, /ensureColumnsShared\(wsId, connection\.id, database, schemaName, table\.name\)/)
+  assert.match(openTableSource, /bottomNow\.status === 'loading'/)
+  const idleSource = clientSource.slice(clientSource.indexOf('const renderMetaState ='), clientSource.indexOf('const renderObjectGroups ='))
+  const idleBlock = idleSource.slice(0, idleSource.indexOf("if (entry.status === 'loading')"))
+  assert.ok(idleBlock.includes("entry.status === 'idle'"))
+  assert.equal(idleBlock.includes('dbw-spin'), false)
 })
 
 test('CSV/TSV exports guard spreadsheet formulas for database strings but not real numeric types', () => {

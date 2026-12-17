@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createSqlCompletionSource, parseCompletionToken } from '../src/editor.js'
+import { createSqlCompletionSource, parseCompletionToken, completionMatchScore } from '../src/editor.js'
 
 test('SQL completion uses the whole statement, precise replacement ranges, active namespace metadata and stale-response guards', async () => {
 
@@ -182,4 +182,60 @@ for (const [line, expected] of [
   assert.equal(reports, 1)
   assert.ok(fallback && fallback.options.some((option) => option.label === 'ITERATE'))
 }
+})
+
+test('ranked fuzzy completion matches sysu to sys_user across long lists and lazy contexts', async () => {
+  function fakeContext(sql, marker = '|') {
+    const pos = sql.indexOf(marker)
+    if (pos < 0) throw new Error('missing marker')
+    const clean = sql.slice(0, pos) + sql.slice(pos + 1)
+    const lineStart = clean.lastIndexOf('\n', pos - 1) + 1
+    const lineEnd = clean.indexOf('\n', pos)
+    return { explicit: false, pos, state: { doc: { lineAt() { return { from: lineStart, text: clean.slice(lineStart, lineEnd < 0 ? clean.length : lineEnd) } }, toString() { return clean } } } }
+  }
+  assert.notEqual(completionMatchScore('sys_user', 'sysu'), null)
+  assert.equal(completionMatchScore('sys_user', 'SYSU'), completionMatchScore('sys_user', 'sysu'))
+  assert.equal(completionMatchScore('sys_user', 'xuz'), null)
+  assert.ok(completionMatchScore('sys_user', 'sys_user') > completionMatchScore('sys_user', 'sysu'))
+  assert.ok(completionMatchScore('sys_user', 'sysu') > completionMatchScore('sync_user', 'sysu'))
+  assert.notEqual(completionMatchScore('sysUser', 'SU'), null)
+  assert.notEqual(completionMatchScore('sys_user', 'su'), null)
+
+  const longColumns = Array.from({ length: 573 }, (_, index) => ({ name: `zz_col_${index}`, type: 'TEXT' }))
+  longColumns.push({ name: 'sys_user_state', type: 'VARCHAR(16)' })
+  const longTables = Array.from({ length: 600 }, (_, index) => ({ name: `zz_table_${index}`, type: 'table' }))
+  longTables.push({ name: 'sys_user', type: 'table' }, { name: 'sys_user_role', type: 'table' }, { name: 'sync_user', type: 'table' })
+  let objectCalls = 0
+  let columnCalls = 0
+  const provider = {
+    model: { signature: 'fresh', workspaceId: 'w', connectionId: 'c', kind: 'mysql', database: 'app', schema: 'app' },
+    getContext() { return this.model },
+    async listDatabases() { return ['app'] },
+    async listSchemas() { return [] },
+    async listObjects() { objectCalls++; return longTables },
+    async listColumns() { columnCalls++; return longColumns },
+  }
+  const source = createSqlCompletionSource(provider)
+  const fromResult = await source(fakeContext('SELECT * FROM sysu|'))
+  assert.equal(fromResult.options[0].label, 'sys_user')
+  assert.equal(fromResult.options[0].apply, 'sys_user')
+  assert.ok(fromResult.options.some((option) => option.label === 'sys_user_role'))
+  assert.equal(objectCalls, 1)
+
+  const qualified = await source(fakeContext('SELECT * FROM app.sysu|'))
+  assert.equal(qualified.options[0].label, 'sys_user')
+  const upper = await source(fakeContext('SELECT * FROM app.SYSU|'))
+  assert.equal(upper.options[0].label, 'sys_user')
+
+  // A fresh provider (as after reload/new empty console) fetches the active
+  // schema metadata on demand. Dot completion after sys_user likewise loads
+  // the full column list before ranking; later zz columns must not hide it.
+  const columns = await source(fakeContext('SELECT sys_user_state| FROM app.sys_user'))
+  assert.equal(columns.options[0].label, 'sys_user_state')
+  const qualifiedColumns = await source(fakeContext('SELECT * FROM app.sys_user AS u WHERE u.sysu|'))
+  assert.equal(qualifiedColumns.options[0].label, 'sys_user_state')
+  const shortInitials = await source(fakeContext('SELECT * FROM app.sys_user AS u WHERE u.sus|'))
+  assert.equal(shortInitials.options[0].label, 'sys_user_state')
+  assert.equal(columnCalls, 3)
+  assert.equal(objectCalls, 3)
 })

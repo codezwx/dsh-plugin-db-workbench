@@ -18,9 +18,8 @@ window.__ModuleLoader__.load({
 
     const zh = {
       panel: '数据库工作台',
-      rightbarDescription: '在当前会话右侧只读查看数据库结构并运行 SQL',
+      rightbarDescription: '在当前会话右侧浏览数据库结构并执行 SQL',
       title: '数据库工作台',
-      readOnly: '只读查询',
       workspace: '工作区',
       workspacePlaceholder: '选择工作区…',
       noWorkspaces: '尚无已注册的 DSH 工作区',
@@ -35,7 +34,7 @@ window.__ModuleLoader__.load({
       connectionsFailed: '无法读取数据源列表。',
       retry: '重试',
       noConnections: '还没有数据源',
-      noConnectionsHint: '添加一个只读 SQLite、PostgreSQL 或 MySQL 连接。密码只保留在本次 DSH Host 内存。',
+      noConnectionsHint: '添加一个 SQLite、PostgreSQL 或 MySQL 连接。密码只保留在本次 DSH Host 内存。',
       addFirstConnection: '新增数据源',
       treeLabel: '数据库对象树',
       selectConnection: '选择数据源 {name}',
@@ -50,6 +49,13 @@ window.__ModuleLoader__.load({
       catalogFailed: '无法读取结构。',
       objectTable: '表',
       objectView: '视图',
+      objectMaterializedView: '物化视图',
+      objectForeignTable: '外部表',
+      objectFunction: '函数',
+      objectProcedure: '存储过程',
+      groupTables: '表',
+      groupViews: '视图',
+      groupRoutines: '存储过程与函数',
       'kind.sqlite': 'SQLite',
       'kind.postgres': 'PostgreSQL',
       'kind.mysql': 'MySQL',
@@ -59,7 +65,7 @@ window.__ModuleLoader__.load({
       primaryKey: '主键',
       nullable: '可空',
       required: '非空',
-      noObjects: '没有可见的表或视图',
+      noObjects: '没有可见的表、视图或例程',
       databasesLoading: '正在读取可见数据库…',
       databasesFailed: '无法读取可见数据库。',
       databasesEmpty: '该账号没有可见数据库。',
@@ -76,15 +82,15 @@ window.__ModuleLoader__.load({
       schemasEmpty: '此数据库没有可见 schema。',
       selectSchema: '选择 schema {name}',
       schemaActive: '当前 schema',
-      objectsLoading: '正在读取表与视图…',
-      objectsFailed: '无法读取表与视图。',
-      objectsEmpty: '此范围没有可见的表或视图。',
+      objectsLoading: '正在读取对象与例程…',
+      objectsFailed: '无法读取对象与例程。',
+      objectsEmpty: '此范围没有可见的表、视图或例程。',
       objectsCount: '{count} 个对象',
       columnsLoading: '正在读取列…',
       columnsFailed: '无法读取列。',
       columnsEmpty: '没有可见的列。',
       sqlContext: 'SQL 上下文',
-      sqlContextNoDatabase: '未选择数据库 · 无库模式（仅可执行限定的只读查询）',
+      sqlContextNoDatabase: '未选择数据库 · 无库模式（未限定对象由数据库报错）',
       sqlContextNoSchema: '未选择 schema',
       editorCompletionHint: '补全：Ctrl/⌘+Space · ↑↓ 选择 · Enter/Tab 确认 · Esc 关闭',
       editorTitle: 'SQL 编辑器',
@@ -93,22 +99,32 @@ window.__ModuleLoader__.load({
       runSelection: '运行选中',
       runAll: '运行全部',
       running: '运行中…',
+      cancelExecution: '取消执行',
       clear: '清空',
-      editorLabel: '只读 SQL 编辑器',
-      editorPlaceholder: '在此编写只读 SQL，例如 SELECT * FROM 表 LIMIT 50;',
-      editorDisabledPlaceholder: '先新增并选择一个数据源，即可编写并运行只读 SQL。',
-      editorHint: '仅支持单条只读查询；有选区时只运行选区。',
+      editorLabel: 'SQL 编辑器',
+      editorPlaceholder: '在此编写 SQL，例如 SELECT * FROM 表 LIMIT 50;',
+      editorDisabledPlaceholder: '先新增并选择一个数据源，即可编写并运行 SQL。',
+      editorHint: '每次执行一条语句，写操作自动提交且不会自动重试；有选区时只运行选区。',
       completionError: '补全元数据读取失败：{message}',
+      executionNote: '读写执行：每条 SQL 作为单条语句独立自动提交。写操作不会自动重试；取消或超时后可能已经提交，请刷新数据或查询确认最终状态。',
+      cancelPossiblyCommitted: '已请求取消当前执行。若包含写入，数据库可能已经提交；请刷新数据或查询确认最终状态，不要盲目重试。',
+      tableOpenDuringQuery: '当前连接有查询正在执行，列已展开；结果区暂不切换，以免中断已发出的 SQL。请等待完成或明确取消后查看结果。',
       resultTitleQuery: '查询结果',
       resultTitleTable: '表数据',
-      resultLoadingQuery: '正在执行只读查询…',
+      resultLoadingQuery: '正在执行 SQL…',
       resultLoadingTable: '正在读取表数据…',
       resultStatsRows: '{count} 行',
       resultStatsColumns: '{count} 列',
       resultStatsNulls: 'NULL {count}',
       resultStatsMs: '{ms} ms',
       resultStatsMsSlow: '{ms} ms（含连接）',
-      resultEmptyTitle: '选择一个表，或运行只读 SQL',
+      resultCommand: '命令 {command}',
+      resultAffectedRows: '受影响 {count} 行',
+      resultInsertId: '插入 ID {id}',
+      resultResultSets: '共返回 {count} 个结果集；网格显示首个行集与汇总写入计数。',
+      writeSuccessTitle: '{command} 执行成功',
+      writeSuccessHint: '执行已完成。可刷新相关对象或运行 SELECT 验证结果。',
+      resultEmptyTitle: '选择一个表，或运行 SQL',
       resultEmptyHint: '点击左侧表或视图查看分页数据；在上方编辑 SQL 后按 Ctrl/⌘+Enter 运行。',
       resultNoRows: '查询成功，但没有返回行。',
       resultEmptyTable: '这个表或视图当前没有行。',
@@ -133,6 +149,48 @@ window.__ModuleLoader__.load({
       tableErrorTitle: '读取表数据失败',
       tableRetry: '重试读取',
       executedSql: '已执行 SQL',
+      contextMenuLabel: '对象操作菜单',
+      actionNewConsole: '新建查询控制台',
+      actionOpenSqlFile: '打开 SQL 文件…',
+      actionExportSqlFile: '导出当前控制台为 .sql',
+      actionRefresh: '刷新',
+      actionRefreshConnection: '刷新数据源',
+      actionRefreshDatabase: '刷新数据库',
+      actionRefreshSchema: '刷新 schema',
+      actionRefreshTable: '刷新列',
+      actionSetActiveDatabase: '设为活动数据库',
+      actionSetActiveSchema: '设为活动 schema',
+      actionOpenData: '打开数据',
+      actionOpenStructure: '打开结构 / 列',
+      actionViewDdl: '查看 DDL / 定义',
+      actionCopyDdl: '复制 DDL',
+      actionCopyQualifiedName: '复制限定名',
+      actionCopyName: '复制名称',
+      actionCopyConnection: '复制连接摘要',
+      actionGenerateSelect: '生成 SELECT 查询',
+      actionGenerateCreateTable: '新建表（SQL 模板）',
+      actionGenerateCreateView: '新建视图（SQL 模板）',
+      actionGenerateCreateSchema: '生成 CREATE SCHEMA 模板',
+      actionGenerateAlterTable: '修改表（ALTER 模板）',
+      actionGenerateDropTable: '删除表（生成 DROP SQL）',
+      actionGenerateDropView: '删除视图（生成 DROP SQL）',
+      actionGenerateDropRoutine: '删除例程（生成 DROP SQL）',
+      actionGenerateModifyView: '修改视图（CREATE OR REPLACE 模板）',
+      actionGenerateCallRoutine: '调用例程（SQL 模板）',
+      consoleDefaultTitle: '查询 1',
+      newConsoleTitle: '查询 {index}',
+      consoleTabsLabel: '查询控制台',
+      sqlFileReadError: '无法读取 SQL 文件：{message}',
+      sqlFileExportFailed: '无法导出 SQL 文件。',
+      sqlFileOpened: '已打开 {name} · 绑定目标 {target}',
+      ddlDialogTitle: 'DDL / 定义 · {name}',
+      ddlLoading: '正在读取定义…',
+      ddlFailed: '无法读取定义。',
+      ddlClose: '关闭',
+      ddlCopy: '复制 DDL',
+      ddlCopied: '已复制 DDL',
+      ddlCopyFailed: '复制失败，请检查剪贴板权限。',
+      routineSignatureLabel: '签名：{signature}',
       dialogNewTitle: '新增数据源',
       dialogEditTitle: '编辑数据源',
       dialogClose: '关闭',
@@ -159,16 +217,16 @@ window.__ModuleLoader__.load({
       sslVerify: '验证证书与主机名（verify-full）',
       sslDisable: '关闭 TLS（disable）',
       sqlitePathHint: '只接受所选 DSH 工作区内的相对路径；拒绝绝对路径、.. 和越界符号链接。',
-      securityNote: '密码只发送给本机 DSH Host，不写入插件配置、不写日志、不回显；DSH 重启后需重新输入。请使用只读/最低权限数据库账号。',
+      securityNote: '密码只发送给本机 DSH Host，不写入插件配置、不写日志、不回显；DSH 重启后需重新输入。请使用满足工作需要的最小权限数据库账号。',
       sslVerifyHint: '默认严格校验服务器证书和主机名；自签名证书不会被接受。',
       sslDisableHint: '将关闭 TLS 加密，仅用于明确信任的本机或测试网络。',
       mysqlSha2Hint: '关闭 TLS 时，MySQL 8 的 caching_sha2_password 不会向未受信服务器索取 RSA 公钥；请启用 verify-full 并配置受信的 Node TLS 证书链，不要关闭证书校验或降低认证安全。',
       credentialRebindHint: '主机、端口、用户名或 TLS 模式已改变：本次运行保存的旧密码不会用于新身份或新目标，请输入新密码（或保存时清除旧密码）。更改初始/引导数据库不会清除密码。',
       catalogIdle: '结构尚未读取。',
-      readOnlyBoundaryNote: '只读边界：SQLite 只读打开并限制函数与 PRAGMA；PostgreSQL/MySQL 每次操作使用独立只读会话/事务并拒绝多语句与写操作。',
+      executionBoundaryNote: '读写与边界：允许对配置目标执行 DML/DDL；每次只执行一条语句并自动提交。SQLite 仍禁止 ATTACH/DETACH、VACUUM INTO 与扩展加载，不得越出工作区文件。SQL 权限由数据库服务器判定。',
       testConnection: '测试连接',
       testing: '测试中…',
-      testSuccess: '连接成功 · {version} · {ms} ms · 已确认只读会话',
+      testSuccess: '连接成功 · {version} · {ms} ms',
       save: '保存',
       saveChanges: '保存更改',
       saving: '保存中…',
@@ -196,11 +254,9 @@ window.__ModuleLoader__.load({
       'error.CONNECTION_LIMIT': '当前工作区的数据源数量已达上限（100）。',
       'error.STORAGE_ERROR': '无法读写插件数据目录，请检查本机磁盘与权限。',
       'error.STORAGE_INVALID': '已保存的连接配置已损坏，已拒绝加载。',
-      'error.QUERY_TIMEOUT': '操作超时，隔离执行进程已被终止。请缩小查询范围后重试。',
-      'error.OPERATION_ABORTED': '操作已取消。',
+      'error.QUERY_TIMEOUT': '操作超时，隔离执行进程已被终止。若语句包含写入，数据库可能已经提交；请刷新数据或查询确认后再决定是否重试。',
+      'error.OPERATION_ABORTED': '操作已取消。若包含写入，最终状态请查询数据库确认。',
       'error.WORKBENCH_DISPOSED': '数据库工作台正在停止或重新加载。',
-      'error.READ_ONLY_DENIED': '数据库的只读边界拒绝了这条语句。',
-      'error.READ_ONLY_UNAVAILABLE': '无法确认数据库会话处于只读模式，已中止操作。',
       'error.DB_CONNECT_REFUSED': '数据库服务器拒绝了连接，请检查主机、端口与服务状态。',
       'error.DB_HOST_NOT_FOUND': '无法解析数据库主机名。',
       'error.DB_CONNECT_TIMEOUT': '连接数据库超时或连接中断。',
@@ -208,7 +264,7 @@ window.__ModuleLoader__.load({
       'error.DB_AUTH_FAILED': '数据库拒绝了用户名或密码。',
       'error.DB_DATABASE_NOT_FOUND': '找不到指定的数据库。',
       'error.DB_NO_DATABASE_SELECTED': 'MySQL 未选择默认数据库，且该查询引用了未限定的表；请选择活动数据库或使用 db.table 全限定名称。',
-      'error.DB_PERMISSION_DENIED': '数据库账号没有执行此只读操作所需的权限。',
+      'error.DB_PERMISSION_DENIED': '数据库账号没有执行此操作所需的权限。',
       'error.DB_OBJECT_NOT_FOUND': '找不到指定的表、视图或列。',
       'error.DB_SYNTAX_ERROR': '数据库报告了 SQL 语法错误。',
       'error.DB_ERROR': '数据库返回了错误。',
@@ -220,9 +276,6 @@ window.__ModuleLoader__.load({
       'error.SQL_INVALID': 'SQL 文本无效。',
       'error.SQL_TOO_LARGE': 'SQL 文本超过长度上限（100,000 字节）。',
       'error.SQL_MULTIPLE_STATEMENTS': '一次只能执行一条 SQL 语句。',
-      'error.SQL_NOT_READ_ONLY': '首版仅允许只读查询语句。',
-      'error.SQL_FORBIDDEN_FUNCTION': '该 SQL 函数被只读安全策略禁止。',
-      'error.SQL_FORBIDDEN_CLAUSE': '该 SQL 子句被只读安全策略禁止。',
       'error.SQL_FORBIDDEN_COMMENT': '不允许使用 MySQL 可执行注释。',
       'error.INVALID_IDENTIFIER': '表或结构名称无效。',
       'error.INVALID_OPERATION': '不支持的操作。',
@@ -236,9 +289,8 @@ window.__ModuleLoader__.load({
 
     const en = {
       panel: 'Database workbench',
-      rightbarDescription: 'Inspect databases and run read-only SQL beside the current session',
+      rightbarDescription: 'Browse database objects and run SQL beside the current session',
       title: 'Database Workbench',
-      readOnly: 'Read-only',
       workspace: 'Workspace',
       workspacePlaceholder: 'Choose a workspace…',
       noWorkspaces: 'No registered DSH workspace yet',
@@ -253,7 +305,7 @@ window.__ModuleLoader__.load({
       connectionsFailed: 'Could not read the data source list.',
       retry: 'Retry',
       noConnections: 'No data sources yet',
-      noConnectionsHint: 'Add a read-only SQLite, PostgreSQL or MySQL connection. Passwords stay in this DSH Host run only.',
+      noConnectionsHint: 'Add a SQLite, PostgreSQL or MySQL connection. Passwords stay in this DSH Host run only.',
       addFirstConnection: 'Add data source',
       treeLabel: 'Database object tree',
       selectConnection: 'Select data source {name}',
@@ -268,6 +320,13 @@ window.__ModuleLoader__.load({
       catalogFailed: 'Could not read the structure.',
       objectTable: 'Table',
       objectView: 'View',
+      objectMaterializedView: 'Materialized view',
+      objectForeignTable: 'Foreign table',
+      objectFunction: 'Function',
+      objectProcedure: 'Procedure',
+      groupTables: 'Tables',
+      groupViews: 'Views',
+      groupRoutines: 'Procedures & functions',
       'kind.sqlite': 'SQLite',
       'kind.postgres': 'PostgreSQL',
       'kind.mysql': 'MySQL',
@@ -277,7 +336,7 @@ window.__ModuleLoader__.load({
       primaryKey: 'Primary key',
       nullable: 'Nullable',
       required: 'Not null',
-      noObjects: 'No visible tables or views',
+      noObjects: 'No visible tables, views or routines',
       databasesLoading: 'Reading visible databases…',
       databasesFailed: 'Could not read visible databases.',
       databasesEmpty: 'This account has no visible databases.',
@@ -294,15 +353,15 @@ window.__ModuleLoader__.load({
       schemasEmpty: 'This database has no visible schemas.',
       selectSchema: 'Select schema {name}',
       schemaActive: 'Active schema',
-      objectsLoading: 'Reading tables and views…',
-      objectsFailed: 'Could not read tables and views.',
-      objectsEmpty: 'No visible tables or views in this scope.',
+      objectsLoading: 'Reading objects and routines…',
+      objectsFailed: 'Could not read objects and routines.',
+      objectsEmpty: 'No visible tables, views or routines in this scope.',
       objectsCount: '{count} objects',
       columnsLoading: 'Reading columns…',
       columnsFailed: 'Could not read columns.',
       columnsEmpty: 'No visible columns.',
       sqlContext: 'SQL context',
-      sqlContextNoDatabase: 'No database selected · database-less mode (qualified read-only queries only)',
+      sqlContextNoDatabase: 'No database selected · database-less mode (unqualified objects are reported by the server)',
       sqlContextNoSchema: 'No schema selected',
       editorCompletionHint: 'Complete: Ctrl/⌘+Space · ↑↓ choose · Enter/Tab accept · Esc close',
       editorTitle: 'SQL editor',
@@ -311,22 +370,32 @@ window.__ModuleLoader__.load({
       runSelection: 'Run selection',
       runAll: 'Run all',
       running: 'Running…',
+      cancelExecution: 'Cancel execution',
       clear: 'Clear',
-      editorLabel: 'Read-only SQL editor',
-      editorPlaceholder: 'Write a read-only query, for example SELECT * FROM your_table LIMIT 50;',
-      editorDisabledPlaceholder: 'Add and select a data source to write and run read-only SQL.',
-      editorHint: 'One read-only query only; when text is selected, only the selection runs.',
+      editorLabel: 'SQL editor',
+      editorPlaceholder: 'Write SQL here, for example SELECT * FROM your_table LIMIT 50;',
+      editorDisabledPlaceholder: 'Add and select a data source to write and run SQL.',
+      editorHint: 'One statement per execution; writes autocommit and are never retried automatically. A selection runs only the selected text.',
       completionError: 'Could not load completion metadata: {message}',
+      executionNote: 'Read/write execution: each SQL statement runs and autocommits on its own. Writes are never retried automatically; a cancelled or timed-out write may already be committed, so refresh or query to verify the final state.',
+      cancelPossiblyCommitted: 'Cancellation was requested. If this included a write, it may already be committed; refresh or query to verify instead of retrying blindly.',
+      tableOpenDuringQuery: 'A query is running on this connection. Columns were expanded and the result pane is left unchanged to avoid interrupting SQL already sent. Wait or explicitly cancel before opening table data.',
       resultTitleQuery: 'Query result',
       resultTitleTable: 'Table data',
-      resultLoadingQuery: 'Running read-only query…',
+      resultLoadingQuery: 'Running SQL…',
       resultLoadingTable: 'Reading table data…',
       resultStatsRows: '{count} rows',
       resultStatsColumns: '{count} cols',
       resultStatsNulls: 'NULL {count}',
       resultStatsMs: '{ms} ms',
       resultStatsMsSlow: '{ms} ms (incl. connect)',
-      resultEmptyTitle: 'Choose a table or run read-only SQL',
+      resultCommand: 'Command {command}',
+      resultAffectedRows: '{count} rows affected',
+      resultInsertId: 'Insert ID {id}',
+      resultResultSets: '{count} result sets returned; the grid shows the first row set and aggregate write counts.',
+      writeSuccessTitle: '{command} succeeded',
+      writeSuccessHint: 'Execution completed. Refresh the relevant object or run a SELECT to verify.',
+      resultEmptyTitle: 'Choose a table or run SQL',
       resultEmptyHint: 'Click a table or view on the left for paged data, or edit SQL above and press Ctrl/⌘+Enter to run it.',
       resultNoRows: 'The query succeeded but returned no rows.',
       resultEmptyTable: 'This table or view currently has no rows.',
@@ -351,6 +420,48 @@ window.__ModuleLoader__.load({
       tableErrorTitle: 'Could not read table data',
       tableRetry: 'Retry read',
       executedSql: 'Executed SQL',
+      contextMenuLabel: 'Object actions menu',
+      actionNewConsole: 'New query console',
+      actionOpenSqlFile: 'Open SQL file…',
+      actionExportSqlFile: 'Export current console as .sql',
+      actionRefresh: 'Refresh',
+      actionRefreshConnection: 'Refresh data source',
+      actionRefreshDatabase: 'Refresh database',
+      actionRefreshSchema: 'Refresh schema',
+      actionRefreshTable: 'Refresh columns',
+      actionSetActiveDatabase: 'Set active database',
+      actionSetActiveSchema: 'Set active schema',
+      actionOpenData: 'Open data',
+      actionOpenStructure: 'Open structure / columns',
+      actionViewDdl: 'View DDL / definition',
+      actionCopyDdl: 'Copy DDL',
+      actionCopyQualifiedName: 'Copy qualified name',
+      actionCopyName: 'Copy name',
+      actionCopyConnection: 'Copy connection summary',
+      actionGenerateSelect: 'Generate SELECT',
+      actionGenerateCreateTable: 'New table (SQL template)',
+      actionGenerateCreateView: 'New view (SQL template)',
+      actionGenerateCreateSchema: 'Generate CREATE SCHEMA template',
+      actionGenerateAlterTable: 'Modify table (ALTER template)',
+      actionGenerateDropTable: 'Drop table (generate SQL)',
+      actionGenerateDropView: 'Drop view (generate SQL)',
+      actionGenerateDropRoutine: 'Drop routine (generate SQL)',
+      actionGenerateModifyView: 'Modify view (CREATE OR REPLACE template)',
+      actionGenerateCallRoutine: 'Call routine (SQL template)',
+      consoleDefaultTitle: 'Query 1',
+      newConsoleTitle: 'Query {index}',
+      consoleTabsLabel: 'Query consoles',
+      sqlFileReadError: 'Could not read SQL file: {message}',
+      sqlFileExportFailed: 'Could not export SQL file.',
+      sqlFileOpened: 'Opened {name} · bound to {target}',
+      ddlDialogTitle: 'DDL / definition · {name}',
+      ddlLoading: 'Reading definition…',
+      ddlFailed: 'Could not read definition.',
+      ddlClose: 'Close',
+      ddlCopy: 'Copy DDL',
+      ddlCopied: 'DDL copied',
+      ddlCopyFailed: 'Copy failed. Check clipboard permission.',
+      routineSignatureLabel: 'Signature: {signature}',
       dialogNewTitle: 'Add data source',
       dialogEditTitle: 'Edit data source',
       dialogClose: 'Close',
@@ -377,16 +488,16 @@ window.__ModuleLoader__.load({
       sslVerify: 'Verify certificate and hostname (verify-full)',
       sslDisable: 'Disable TLS (disable)',
       sqlitePathHint: 'Only a relative path inside the selected DSH workspace is accepted; absolute paths, .. and escaping symlinks are refused.',
-      securityNote: 'Passwords are sent only to the local DSH Host, never written to plugin config or logs and never echoed; re-enter after a DSH restart. Use a read-only, least-privilege database account.',
+      securityNote: 'Passwords are sent only to the local DSH Host, never written to plugin config or logs and never echoed; re-enter after a DSH restart. Use a least-privilege database account appropriate for the work.',
       sslVerifyHint: 'Strict server certificate and hostname verification by default; self-signed certificates are rejected.',
       sslDisableHint: 'Disables TLS encryption; use only on an explicitly trusted local or test network.',
       mysqlSha2Hint: 'With TLS disabled, MySQL 8 caching_sha2_password refuses to request a server RSA key; enable verify-full with a trusted Node TLS certificate chain instead of disabling certificate checks or weakening authentication.',
       credentialRebindHint: 'Host, port, username or TLS mode changed: the password saved for this run will not be sent to the new target or identity. Enter a new password (or clear the old one when saving). Changing the initial or guide database keeps the password.',
       catalogIdle: 'Structure not loaded.',
-      readOnlyBoundaryNote: 'Read-only boundary: SQLite opens read-only with function/PRAGMA restrictions; PostgreSQL/MySQL use a dedicated read-only session or transaction per operation and reject multiple statements and writes.',
+      executionBoundaryNote: 'Read/write boundary: DML/DDL is allowed on the configured target, one statement per execution with autocommit. SQLite still forbids ATTACH/DETACH, VACUUM INTO and extension loading outside the workspace file. The database server enforces SQL privileges.',
       testConnection: 'Test connection',
       testing: 'Testing…',
-      testSuccess: 'Connected · {version} · {ms} ms · read-only session verified',
+      testSuccess: 'Connected · {version} · {ms} ms',
       save: 'Save',
       saveChanges: 'Save changes',
       saving: 'Saving…',
@@ -414,11 +525,9 @@ window.__ModuleLoader__.load({
       'error.CONNECTION_LIMIT': 'This workspace reached the limit of 100 data sources.',
       'error.STORAGE_ERROR': 'Could not access the plugin data directory. Check local disk and permissions.',
       'error.STORAGE_INVALID': 'The saved connection store is invalid and was not loaded.',
-      'error.QUERY_TIMEOUT': 'The operation timed out and its isolated worker was terminated. Narrow the query and try again.',
-      'error.OPERATION_ABORTED': 'The operation was cancelled.',
+      'error.QUERY_TIMEOUT': 'The operation timed out and its isolated worker was terminated. If it contained a write, it may already be committed; refresh or query to verify before retrying.',
+      'error.OPERATION_ABORTED': 'The operation was cancelled. If it contained a write, verify its final state with the database.',
       'error.WORKBENCH_DISPOSED': 'Database Workbench is stopping or reloading.',
-      'error.READ_ONLY_DENIED': 'The database read-only boundary refused this statement.',
-      'error.READ_ONLY_UNAVAILABLE': 'A read-only database session could not be confirmed, so the operation was stopped.',
       'error.DB_CONNECT_REFUSED': 'The database server refused the connection. Check host, port and server status.',
       'error.DB_HOST_NOT_FOUND': 'The database host name could not be resolved.',
       'error.DB_CONNECT_TIMEOUT': 'The database connection timed out or was interrupted.',
@@ -426,7 +535,7 @@ window.__ModuleLoader__.load({
       'error.DB_AUTH_FAILED': 'The database rejected the username or password.',
       'error.DB_DATABASE_NOT_FOUND': 'The requested database was not found.',
       'error.DB_NO_DATABASE_SELECTED': 'MySQL has no default database selected and the query references an unqualified table; select an active database or use a fully qualified db.table name.',
-      'error.DB_PERMISSION_DENIED': 'The database account lacks permission for this read operation.',
+      'error.DB_PERMISSION_DENIED': 'The database account lacks permission for this operation.',
       'error.DB_OBJECT_NOT_FOUND': 'The requested table, view or column was not found.',
       'error.DB_SYNTAX_ERROR': 'The database reported a SQL syntax error.',
       'error.DB_ERROR': 'The database returned an error.',
@@ -438,9 +547,6 @@ window.__ModuleLoader__.load({
       'error.SQL_INVALID': 'The SQL text is invalid.',
       'error.SQL_TOO_LARGE': 'The SQL text exceeds the 100,000-byte limit.',
       'error.SQL_MULTIPLE_STATEMENTS': 'Only one SQL statement can run at a time.',
-      'error.SQL_NOT_READ_ONLY': 'This first version allows read-only query statements only.',
-      'error.SQL_FORBIDDEN_FUNCTION': 'This SQL function is blocked by the read-only safety policy.',
-      'error.SQL_FORBIDDEN_CLAUSE': 'This SQL clause is blocked by the read-only safety policy.',
       'error.SQL_FORBIDDEN_COMMENT': 'MySQL executable comments are not allowed.',
       'error.INVALID_IDENTIFIER': 'The table or schema name is invalid.',
       'error.INVALID_OPERATION': 'Unsupported operation.',
@@ -482,6 +588,9 @@ window.__ModuleLoader__.load({
       selectedDatabaseByConn: {},
       selectedSchemaByConn: {},
       sqlDrafts: {},
+      consolesByConn: {},
+      activeConsoleByConn: {},
+      noticesByConn: {},
       bottomByConn: {},
       bottomOrder: [],
       catalogOrder: [],
@@ -644,7 +753,7 @@ window.__ModuleLoader__.load({
     // ---- Theme-token CSS ----------------------------------------------------
 
     const CSS = `
-.dbw-root, .dbw-modal-backdrop {
+.dbw-root, .dbw-modal-backdrop, .dbw-menu-layer {
   --dbw-bg: var(--dsw-alias-bg-base);
   --dbw-surface: var(--dsw-alias-bg-layer-1);
   --dbw-raised: var(--dsw-alias-bg-layer-2);
@@ -728,12 +837,6 @@ window.__ModuleLoader__.load({
   font-size: 11px; line-height: 1.2;
 }
 .dbw-workspace-control .dbw-select { max-width: 230px; }
-.dbw-readonly-badge {
-  display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px; border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--dbw-brand) 28%, transparent);
-  background: color-mix(in srgb, var(--dbw-brand) 10%, transparent);
-  color: var(--dbw-brand); font-size: 10px; font-weight: 650; white-space: nowrap;
-}
 
 .dbw-body { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(214px, 258px) minmax(0, 1fr); overflow: hidden; }
 .dbw-left { min-width: 0; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--dbw-line); background: color-mix(in srgb, var(--dbw-surface) 62%, var(--dbw-bg)); }
@@ -896,6 +999,37 @@ window.__ModuleLoader__.load({
 .dbw-modal .dbw-btn-danger { background: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); color: var(--dsw-alias-bg-base); }
 .dbw-modal-icon-danger { background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 12%, transparent); color: var(--dsw-alias-state-error-primary); }
 .dbw-modal-icon-success { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, transparent); color: var(--dsw-alias-state-success-primary); }
+.dbw-write-result { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 150px; padding: 24px 16px; text-align: center; color: var(--dbw-text); font-size: 12px; }
+.dbw-write-icon { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 999px; background: color-mix(in srgb, var(--dbw-success) 14%, transparent); color: var(--dbw-success); }
+.dbw-write-count { padding: 2px 8px; border: 1px solid var(--dbw-line); border-radius: 999px; background: var(--dbw-bg); font-size: 11px; font-variant-numeric: tabular-nums; }
+.dbw-console-tabs { display: flex; align-items: center; gap: 3px; overflow-x: auto; padding: 0 1px 1px; scrollbar-width: thin; }
+.dbw-console-tab { flex: 0 0 auto; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 9px; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; color: var(--dbw-muted); background: transparent; font: inherit; font-size: 10.5px; cursor: pointer; }
+.dbw-console-tab:hover { color: var(--dbw-text); background: color-mix(in srgb, var(--dbw-bg) 65%, transparent); }
+.dbw-console-tab-active { color: var(--dbw-text); background: var(--dbw-surface); border-color: var(--dbw-line2); font-weight: 600; }
+.dbw-tree-group { padding-top: 5px; padding-bottom: 2px; color: var(--dbw-muted); font-size: 9.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; user-select: none; }
+.dbw-tree-routine { align-items: center; gap: 2px; }
+.dbw-tree-routine > .dbw-tree-icon { flex: 0 0 auto; margin-left: 2px; }
+.dbw-tree-routine-main { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 4px; border: 0; background: transparent; color: inherit; padding: 0 3px; height: 24px; text-align: left; font: inherit; cursor: pointer; }
+.dbw-tree-routine-main:hover { background: color-mix(in srgb, var(--dbw-brand) 9%, transparent); }
+.dbw-execution-notice { display: flex; align-items: flex-start; gap: 5px; margin-top: 4px; padding: 5px 7px; border: 1px solid var(--dbw-line); border-radius: 6px; background: var(--dbw-bg); color: var(--dbw-text); font-size: 10.5px; line-height: 1.5; }
+.dbw-execution-notice > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.dbw-execution-notice > svg { flex: 0 0 auto; margin-top: 2px; }
+.dbw-execution-notice-info { border-color: color-mix(in srgb, var(--dbw-success) 32%, var(--dbw-line)); }
+.dbw-execution-notice-info > svg { color: var(--dbw-success); }
+.dbw-execution-notice-warn { border-color: color-mix(in srgb, var(--dbw-warn) 44%, var(--dbw-line)); background: color-mix(in srgb, var(--dbw-warn) 7%, var(--dbw-bg)); }
+.dbw-execution-notice-warn > svg { color: var(--dbw-warn); }
+.dbw-menu-layer { position: fixed; inset: 0; z-index: 10080; pointer-events: none; }
+.dbw-context-menu { position: fixed; pointer-events: auto; min-width: 220px; max-width: 260px; max-height: calc(100vh - 12px); overflow-y: auto; padding: 5px; border: 1px solid var(--dbw-line2); border-radius: 9px; background: var(--dbw-raised); color: var(--dbw-text); box-shadow: 0 10px 28px color-mix(in srgb, var(--dbw-text) 16%, transparent), 0 2px 6px color-mix(in srgb, var(--dbw-text) 9%, transparent); outline: none; }
+.dbw-context-item { display: flex; align-items: center; width: 100%; min-height: 27px; padding: 4px 8px; border: 0; border-radius: 5px; background: transparent; color: var(--dbw-text); font: inherit; font-size: 11px; line-height: 1.35; text-align: left; cursor: pointer; }
+.dbw-context-item:hover, .dbw-context-item:focus-visible { outline: none; background: color-mix(in srgb, var(--dbw-brand) 13%, transparent); }
+.dbw-context-item.dbw-danger { color: var(--dbw-error); }
+.dbw-context-label { min-width: 0; overflow-wrap: anywhere; }
+.dbw-ddl-modal { width: min(740px, calc(100vw - 24px)); max-height: min(86vh, 760px); display: flex; flex-direction: column; }
+.dbw-ddl-title-wrap { min-width: 0; }
+.dbw-ddl-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding-bottom: 8px; }
+.dbw-ddl-pre { margin: 0; padding: 11px 12px; max-height: 54vh; overflow: auto; border: 1px solid var(--dbw-line); border-radius: 7px; background: var(--dbw-bg); color: var(--dbw-text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.6; white-space: pre; tab-size: 2; user-select: text; }
+.dbw-ddl-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 9px 16px 13px; border-top: 1px solid var(--dbw-line); }
+.dbw-ddl-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 
 @media (max-width: 900px) {
   .dbw-body { grid-template-columns: minmax(190px, 218px) minmax(0, 1fr); }
@@ -915,7 +1049,6 @@ window.__ModuleLoader__.load({
   .dbw-workspace-control { flex: 1 1 auto; }
   .dbw-workspace-control .dbw-select { flex: 1 1 120px; max-width: none; min-width: 0; }
   .dbw-topbar-spacer { display: none; }
-  .dbw-topbar .dbw-readonly-badge { order: 3; }
   .dbw-topbar > .dbw-btn { order: 4; margin-left: auto; }
 }
 @media (max-width: 480px) {
@@ -923,7 +1056,6 @@ window.__ModuleLoader__.load({
   .dbw-topbar { padding: calc(7px + var(--dsh-frame-top-clearance, 0px)) 8px 7px; gap: 5px 6px; }
   .dbw-title { font-size: 12px; }
   .dbw-brand { flex: 1 1 auto; }
-  .dbw-topbar .dbw-readonly-badge { order: 2; margin-left: auto; }
   .dbw-workspace-control { order: 3; flex: 1 1 100%; }
   .dbw-topbar > .dbw-btn { order: 4; }
   .dbw-editor-pane { padding: 7px 8px 8px; }
@@ -1376,7 +1508,7 @@ window.__ModuleLoader__.load({
         }, h(Icon, { name: status.ok ? 'check' : 'alert', size: 14 }), h('span', null, status.text)) : null,
         h('div', { className: 'dbw-modal-note' },
           form.kind === 'sqlite' ? t('sqlitePathHint') : t('securityNote'),
-          h('br'), t('readOnlyBoundaryNote'))),
+            h('br'), t('executionBoundaryNote'))),
       h('div', { className: 'dbw-modal-foot' },
         h('button', {
           type: 'button', className: 'dbw-btn dbw-btn-ghost', disabled: busy,
@@ -1479,10 +1611,22 @@ window.__ModuleLoader__.load({
         subtitle = collapsed.length > 150 ? collapsed.slice(0, 150) + '…' : collapsed
       }
       const stats = []
+      const resultColumns = status === 'success' && result && Array.isArray(result.columns) ? result.columns : []
+      const resultRows = status === 'success' && result && Array.isArray(result.rows) ? result.rows : []
+      const hasResultColumns = resultColumns.length > 0
+      const writeOnly = status === 'success' && Boolean(result) && !hasResultColumns
+        && (result.hasResultSet === false || typeof result.affectedRows === 'number')
+      const dmlCommand = /^(?:INSERT|UPDATE|DELETE|REPLACE|MERGE|CALL)$/i.test(String(result?.command || '').trim())
       if (status === 'success' && result) {
-        stats.push(h('span', { key: 'rows', className: 'dbw-result-stat' }, t('resultStatsRows', { count: result.rowCount })))
-        stats.push(h('span', { key: 'cols', className: 'dbw-result-stat' }, t('resultStatsColumns', { count: result.columns.length })))
-        stats.push(h('span', { key: 'nulls', className: 'dbw-result-stat' }, t('resultStatsNulls', { count: countNulls(result.rows) })))
+        if (hasResultColumns) {
+          stats.push(h('span', { key: 'rows', className: 'dbw-result-stat' }, t('resultStatsRows', { count: resultRows.length })))
+          stats.push(h('span', { key: 'cols', className: 'dbw-result-stat' }, t('resultStatsColumns', { count: resultColumns.length })))
+          stats.push(h('span', { key: 'nulls', className: 'dbw-result-stat' }, t('resultStatsNulls', { count: countNulls(resultRows) })))
+        }
+        if (!writeOnly && result.command) stats.push(h('span', { key: 'command', className: 'dbw-result-stat' }, t('resultCommand', { command: result.command })))
+        if (!writeOnly && typeof result.affectedRows === 'number' && result.affectedRows > 0) {
+          stats.push(h('span', { key: 'affected', className: 'dbw-result-stat' }, t('resultAffectedRows', { count: result.affectedRows })))
+        }
         stats.push(h('span', { key: 'ms', className: 'dbw-result-stat' }, t('resultStatsMsSlow', { ms: result.durationMs })))
       }
       const actions = []
@@ -1537,7 +1681,21 @@ window.__ModuleLoader__.load({
             ? h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm', onClick: onRetryTable }, t('tableRetry'))
             : null)
       } else if (status === 'success' && result) {
-        body = h(ResultGrid, { t, result })
+        body = writeOnly
+          ? h('div', { className: 'dbw-write-result', role: 'status' },
+            h('span', { className: 'dbw-write-icon' }, h(Icon, { name: 'check', size: 20 })),
+            h('strong', null, t('writeSuccessTitle', { command: result.command || 'SQL' })),
+            dmlCommand || result.affectedRows > 0
+              ? h('div', { className: 'dbw-write-count' }, t('resultAffectedRows', { count: result.affectedRows ?? 0 }))
+              : null,
+            result.insertId !== undefined && result.insertId !== null && String(result.insertId) !== '0'
+              ? h('div', { className: 'dbw-hint' }, t('resultInsertId', { id: String(result.insertId) }))
+              : null,
+            typeof result.resultSetCount === 'number' && result.resultSetCount > 1
+              ? h('div', { className: 'dbw-hint' }, t('resultResultSets', { count: result.resultSetCount }))
+              : null,
+            h('div', { className: 'dbw-hint' }, t('writeSuccessHint')))
+          : h(ResultGrid, { t, result })
       } else {
         body = h('div', { className: 'dbw-empty-result' },
           h('span', { className: 'dbw-empty-art' }, h(WorkbenchGlyph, { size: 46 })),
@@ -1686,6 +1844,39 @@ window.__ModuleLoader__.load({
         || cacheKey.startsWith(META_OBJECTS + connId + '\u0000')
         || cacheKey.startsWith(META_COLUMNS + connId + '\u0000')
     }
+    function metadataCacheMatchesScope(cacheKey, connId, { database = null, schema = null, table = null } = {}) {
+      if (!database && !schema && !table) return isConnectionMetaKey(cacheKey, connId)
+      if (cacheKey === databasesKey(connId)) return false
+      if (cacheKey.startsWith(META_SCHEMAS + connId + '\u0000')) {
+        if (schema || table) return false
+        return cacheKey === schemasKey(connId, database)
+      }
+      if (cacheKey.startsWith(META_OBJECTS + connId + '\u0000')) {
+        if (table) return false
+        const [owner, db, sc] = cacheKey.slice(META_OBJECTS.length).split('\u0000')
+        return owner === connId && (!database || db === database) && (!schema || sc === schema)
+      }
+      if (cacheKey.startsWith(META_COLUMNS + connId + '\u0000')) {
+        const [owner, db, sc, name] = cacheKey.slice(META_COLUMNS.length).split('\u0000')
+        return owner === connId && (!database || db === database) && (!schema || sc === schema) && (!table || name === table)
+      }
+      return false
+    }
+    function invalidateMetadataScopeShared(connId, scope = {}) {
+      for (const key of [...sharedControllers.keys()]) {
+        if (!key.startsWith('meta:')) continue
+        if (metadataCacheMatchesScope(key.slice(5), connId, scope)) cancelRequestShared(key)
+      }
+      const latest = getSnapshot()
+      const metadata = {}
+      let removed = 0
+      for (const [cacheKey, value] of Object.entries(latest.metadata)) {
+        if (metadataCacheMatchesScope(cacheKey, connId, scope)) removed += 1
+        else metadata[cacheKey] = value
+      }
+      if (removed > 0) patch({ metadata })
+      return removed
+    }
 
     async function loadCatalogShared(wsId, connId, { force = false } = {}) {
       const existing = getSnapshot().catalogs[connId]
@@ -1741,7 +1932,10 @@ window.__ModuleLoader__.load({
     function metadataItems(cacheKey, data) {
       if (cacheKey.startsWith(META_DATABASES)) return Array.isArray(data?.databases) ? data.databases.filter((name) => typeof name === 'string') : []
       if (cacheKey.startsWith(META_SCHEMAS)) return (Array.isArray(data?.schemas) ? data.schemas : []).map((item) => typeof item === 'string' ? { name: item } : item).filter((item) => item && typeof item.name === 'string')
-      if (cacheKey.startsWith(META_OBJECTS)) return (Array.isArray(data?.tables) ? data.tables : []).map((item) => ({ name: item.name, type: item.type === 'view' ? 'view' : 'table' })).filter((item) => typeof item.name === 'string')
+      if (cacheKey.startsWith(META_OBJECTS)) return (Array.isArray(data?.tables) ? data.tables : []).map((item) => ({
+        name: item.name,
+        type: item.type === 'view' ? 'view' : item.type === 'materialized_view' ? 'materialized_view' : item.type === 'foreign_table' ? 'foreign_table' : 'table',
+      })).filter((item) => typeof item.name === 'string')
       if (cacheKey.startsWith(META_COLUMNS)) return (Array.isArray(data?.columns) ? data.columns : []).filter((item) => item && typeof item.name === 'string')
       return []
     }
@@ -1771,6 +1965,10 @@ window.__ModuleLoader__.load({
           const entry = {
             status: 'ready', items: metadataItems(cacheKey, data), truncated: Boolean(data?.truncated),
             serverVersion: data?.serverVersion || null, durationMs: data?.durationMs ?? null, error: null,
+            ...(cacheKey.startsWith(META_OBJECTS) ? {
+              routines: (Array.isArray(data?.routines) ? data.routines : []).filter((item) => item && typeof item.name === 'string' && (item.type === 'function' || item.type === 'procedure')),
+              routinesTruncated: Boolean(data?.routinesTruncated),
+            } : {}),
           }
           setMetadataShared(cacheKey, entry)
           return entry
@@ -1926,7 +2124,15 @@ window.__ModuleLoader__.load({
       const bottoms = { ...latest.bottomByConn }
       delete bottoms[connId]
       const sqlDrafts = { ...latest.sqlDrafts }
-      if (dropDraft) delete sqlDrafts[connId]
+      const consolesByConn = { ...(latest.consolesByConn || {}) }
+      const activeConsoleByConn = { ...(latest.activeConsoleByConn || {}) }
+      const noticesByConn = { ...(latest.noticesByConn || {}) }
+      delete noticesByConn[connId]
+      if (dropDraft) {
+        delete sqlDrafts[connId]
+        delete consolesByConn[connId]
+        delete activeConsoleByConn[connId]
+      }
       const selectedDatabaseByConn = { ...latest.selectedDatabaseByConn }
       const selectedSchemaByConn = { ...latest.selectedSchemaByConn }
       delete selectedDatabaseByConn[connId]
@@ -1942,6 +2148,9 @@ window.__ModuleLoader__.load({
         bottomByConn: bottoms,
         bottomOrder: (latest.bottomOrder || []).filter((id) => id !== connId),
         sqlDrafts,
+        consolesByConn,
+        activeConsoleByConn,
+        noticesByConn,
         metadata,
         selectedDatabaseByConn,
         selectedSchemaByConn,
@@ -1993,7 +2202,6 @@ window.__ModuleLoader__.load({
       const latest = getSnapshot()
       const old = latest.selectedByWorkspace[wsId] || null
       if (old === connId) return
-      if (old) cancelRequestShared('bottom:' + old)
       patch((current) => ({ selectedByWorkspace: { ...current.selectedByWorkspace, [wsId]: connId } }))
       const connection = (getSnapshot().connectionsByWorkspace[wsId]?.items || []).find((item) => item.id === connId)
       if (connection) void ensureConnectionScaffoldShared(wsId, connection).catch(() => {})
@@ -2075,7 +2283,7 @@ window.__ModuleLoader__.load({
         t, connections, connectionStatus, connectionsError, selectedId, catalogs, metadata,
         selectedDatabaseByConn, selectedSchemaByConn, expandedKeys, activeTable,
         onRetryConnections, onAdd, onToggleRoot, onToggleKey, onRetryCatalog, onRetryMeta,
-        onSelectDatabase, onSelectSchema, onOpenTable,
+        onSelectDatabase, onSelectSchema, onOpenTable, onOpenRoutine, onContextMenu,
       } = props
       const [dbSearch, setDbSearch] = useState('')
       const [dbPages, setDbPages] = useState({})
@@ -2121,8 +2329,8 @@ window.__ModuleLoader__.load({
 
       const renderMetaState = (entry, { loadingKey, failedKey, emptyKey, emptyText, retry, allowEmpty }) => {
         if (!entry || entry.status === 'idle') {
-          return [h('div', { key: loadingKey + '-idle', className: 'dbw-tree-status' },
-            h('span', { className: 'dbw-spin' }), t(loadingKey),
+          return [h('div', { key: loadingKey + '-idle', className: 'dbw-tree-status', role: 'status' },
+            h('span', null, t('catalogIdle')),
             h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', onClick: retry }, t('retry')))]
         }
         if (entry.status === 'loading') {
@@ -2146,6 +2354,76 @@ window.__ModuleLoader__.load({
         return states
       }
 
+      const renderObjectGroups = (connection, dbName, schemaName, objEntry, rowPad, colPad) => {
+        const out = []
+        if (!objEntry || objEntry.status !== 'ready') return out
+        const all = Array.isArray(objEntry.items) ? objEntry.items : []
+        const tables = all.filter((item) => item.type === 'table' || item.type === 'foreign_table')
+        const views = all.filter((item) => item.type === 'view' || item.type === 'materialized_view')
+        const routines = Array.isArray(objEntry.routines) ? objEntry.routines : []
+        const pushGroup = (groupKey, label, items, renderItem) => {
+          if (items.length === 0) return
+          out.push(h('div', {
+            key: 'group-' + groupKey + '-' + connection.id + '\u0000' + dbName + '\u0000' + schemaName,
+            className: 'dbw-tree-group', style: { paddingLeft: String(rowPad + 4) + 'px' }, role: 'presentation',
+          }, label + ' (' + String(items.length) + ')'))
+          for (const item of items) renderItem(item)
+        }
+        const renderTable = (table) => {
+          const tableKey = connection.id + '\u0000dbtable\u0000' + dbName + '\u0000' + schemaName + '\u0000' + table.name
+          const columnsExpanded = expandedKeys.has(tableKey)
+          const tableActive = Boolean(activeTable && activeTable.connId === connection.id && activeTable.database === dbName && activeTable.schema === schemaName && activeTable.table === table.name)
+          const isView = table.type === 'view' || table.type === 'materialized_view'
+          out.push(h('div', {
+            key: 'dbtable-row-' + connection.id + '\u0000' + dbName + '\u0000' + schemaName + '\u0000' + table.type + '\u0000' + table.name,
+            className: 'dbw-tree-row dbw-tree-object' + (tableActive ? ' dbw-tree-active' : ''), style: { paddingLeft: String(rowPad) + 'px' },
+            'data-dbw-object-type': table.type,
+            onContextMenu: (event) => onContextMenu(event, { kind: 'table', connection, database: dbName, schema: schemaName, table }),
+          },
+          h('button', {
+            type: 'button', className: 'dbw-tree-toggle',
+            'aria-label': columnsExpanded ? t('collapseColumns', { name: table.name }) : t('expandColumns', { name: table.name }),
+            'aria-expanded': columnsExpanded, title: columnsExpanded ? t('collapse') : t('expand'),
+            onClick: () => onToggleKey(tableKey, connection, 'table', { database: dbName, schema: schemaName, table: table.name }),
+          }, h(Icon, { name: 'chevron', size: 12, className: 'dbw-tree-chevron' + (columnsExpanded ? ' dbw-open' : '') })),
+          h('button', {
+            type: 'button', className: 'dbw-tree-main', 'aria-label': t('openTable', { name: table.name }), title: t('openTable', { name: table.name }),
+            onClick: () => onOpenTable(connection, dbName, schemaName, table),
+          },
+          h('span', { className: 'dbw-tree-icon' }, h(Icon, { name: isView ? 'view' : 'table', size: 13 })),
+          h('span', { className: 'dbw-tree-label' }, table.name),
+          table.type === 'materialized_view' ? h('span', { className: 'dbw-kind-pill' }, t('objectMaterializedView')) : null,
+          table.type === 'foreign_table' ? h('span', { className: 'dbw-kind-pill' }, t('objectForeignTable')) : null)))
+          if (!columnsExpanded) return
+          const colEntry = metadata[columnsKey(connection.id, dbName, schemaName, table.name)]
+          const colStates = renderMetaState(colEntry, {
+            loadingKey: 'columnsLoading', failedKey: 'columnsFailed', emptyKey: 'db-col-empty-' + tableKey, emptyText: 'columnsEmpty',
+            retry: () => onRetryMeta(connection, 'columns', dbName, schemaName, table.name), allowEmpty: true,
+          })
+          out.push(...colStates.map((node, index) => node ? Object.assign({}, node, { key: (node.key || 'meta') + '-' + tableKey + '-' + index, props: { ...node.props, style: { ...(node.props.style || {}), paddingLeft: String(colPad) + 'px' } } }) : null))
+          if (colEntry?.status === 'ready') out.push(...renderColumnNodes(tableKey, colEntry.items, rowPad))
+        }
+        pushGroup('tables', t('groupTables'), tables, renderTable)
+        pushGroup('views', t('groupViews'), views, renderTable)
+        pushGroup('routines', t('groupRoutines'), routines, (routine) => {
+          const identity = String(routine.identity || routine.signature || routine.name)
+          const typeKey = routine.type === 'procedure' ? 'objectProcedure' : 'objectFunction'
+          out.push(h('div', {
+            key: 'dbroutine-row-' + connection.id + '\u0000' + dbName + '\u0000' + schemaName + '\u0000' + routine.type + '\u0000' + identity,
+            className: 'dbw-tree-row dbw-tree-routine', style: { paddingLeft: String(rowPad) + 'px' }, 'data-dbw-object-type': routine.type,
+            onContextMenu: (event) => onContextMenu(event, { kind: 'routine', connection, database: dbName, schema: schemaName, routine }),
+          },
+          h('span', { className: 'dbw-tree-icon' }, h(Icon, { name: 'code', size: 13 })),
+          h('button', {
+            type: 'button', className: 'dbw-tree-main dbw-tree-routine-main',
+            'aria-label': t('actionViewDdl') + ': ' + (routine.signature || routine.name), title: (routine.signature || routine.name) + (routine.returnType ? ' → ' + routine.returnType : ''),
+            onClick: () => onOpenRoutine(connection, dbName, schemaName, routine),
+          }, h('span', { className: 'dbw-tree-label' }, routine.signature || routine.name),
+          h('span', { className: 'dbw-kind-pill' }, t(typeKey)))))
+        })
+        return out
+      }
+
       for (const connection of connections) {
         const rootKey = connection.id + '\u0000root'
         const rootExpanded = expandedKeys.has(rootKey)
@@ -2157,6 +2435,7 @@ window.__ModuleLoader__.load({
         nodes.push(h('div', {
           key: 'root-row-' + connection.id, className: 'dbw-tree-row dbw-tree-root' + (active ? ' dbw-tree-active' : ''),
           style: { paddingLeft: '5px' },
+          onContextMenu: (event) => onContextMenu(event, { kind: 'connection', connection }),
         },
         h('button', {
           type: 'button', className: 'dbw-tree-toggle', 'aria-label': rootExpanded ? t('collapseNode', { name: connection.name }) : t('expandNode', { name: connection.name }),
@@ -2225,6 +2504,7 @@ window.__ModuleLoader__.load({
               const tableActive = Boolean(activeTable && activeTable.connId === connection.id && activeTable.schema === schema.name && activeTable.table === table.name)
               nodes.push(h('div', {
                 key: 'table-row-' + tableKey, className: 'dbw-tree-row' + (tableActive ? ' dbw-tree-active' : ''), style: { paddingLeft: '31px' },
+                onContextMenu: (event) => onContextMenu(event, { kind: 'table', connection, database: null, schema: schema.name, table }),
               },
               h('button', {
                 type: 'button', className: 'dbw-tree-toggle',
@@ -2310,6 +2590,7 @@ window.__ModuleLoader__.load({
           nodes.push(h('div', {
             key: 'db-row-' + connection.id + '\u0000' + dbName,
             className: 'dbw-tree-row dbw-tree-db' + (dbActive ? ' dbw-tree-active' : ''), style: { paddingLeft: '20px' },
+            onContextMenu: (event) => onContextMenu(event, { kind: 'database', connection, database: dbName }),
           },
           h('button', {
             type: 'button', className: 'dbw-tree-toggle',
@@ -2337,35 +2618,7 @@ window.__ModuleLoader__.load({
               return keyed
             }))
             if (objEntry?.status !== 'ready') continue
-            for (const table of objEntry.items) {
-              const tableKey = connection.id + '\u0000dbtable\u0000' + dbName + '\u0000' + dbName + '\u0000' + table.name
-              const columnsExpanded = expandedKeys.has(tableKey)
-              const tableActive = Boolean(activeTable && activeTable.connId === connection.id && activeTable.database === dbName && activeTable.schema === dbName && activeTable.table === table.name)
-              nodes.push(h('div', {
-                key: 'dbtable-row-' + connection.id + '\u0000' + dbName + '\u0000' + table.name,
-                className: 'dbw-tree-row' + (tableActive ? ' dbw-tree-active' : ''), style: { paddingLeft: '32px' },
-              },
-              h('button', {
-                type: 'button', className: 'dbw-tree-toggle',
-                'aria-label': columnsExpanded ? t('collapseColumns', { name: table.name }) : t('expandColumns', { name: table.name }),
-                'aria-expanded': columnsExpanded, title: columnsExpanded ? t('collapse') : t('expand'),
-                onClick: () => onToggleKey(tableKey, connection, 'table', { database: dbName, schema: dbName, table: table.name }),
-              }, h(Icon, { name: 'chevron', size: 12, className: 'dbw-tree-chevron' + (columnsExpanded ? ' dbw-open' : '') })),
-              h('button', {
-                type: 'button', className: 'dbw-tree-main', 'aria-label': t('openTable', { name: table.name }), title: t('openTable', { name: table.name }),
-                onClick: () => onOpenTable(connection, dbName, dbName, table),
-              },
-              h('span', { className: 'dbw-tree-icon' }, h(Icon, { name: table.type === 'view' ? 'view' : 'table', size: 13 })),
-              h('span', { className: 'dbw-tree-label' }, table.name))))
-              if (!columnsExpanded) continue
-              const colEntry = metadata[columnsKey(connection.id, dbName, dbName, table.name)]
-              const colStates = renderMetaState(colEntry, {
-                loadingKey: 'columnsLoading', failedKey: 'columnsFailed', emptyKey: 'db-col-empty-' + tableKey, emptyText: 'columnsEmpty',
-                retry: () => onRetryMeta(connection, 'columns', dbName, dbName, table.name), allowEmpty: true,
-              })
-              nodes.push(...colStates.map((node, index) => node ? Object.assign({}, node, { key: (node.key || 'meta') + '-' + index, props: { ...node.props, style: { ...(node.props.style || {}), paddingLeft: '70px' } } }) : null))
-              if (colEntry?.status === 'ready') nodes.push(...renderColumnNodes(tableKey, colEntry.items, 32))
-            }
+            nodes.push(...renderObjectGroups(connection, dbName, dbName, objEntry, 32, 70))
             continue
           }
           if (connection.kind === 'postgres') {
@@ -2384,6 +2637,7 @@ window.__ModuleLoader__.load({
               nodes.push(h('div', {
                 key: 'dbschema-row-' + connection.id + '\u0000' + dbName + '\u0000' + schemaName,
                 className: 'dbw-tree-row' + (schemaActive ? ' dbw-tree-active' : ''), style: { paddingLeft: '32px' },
+                onContextMenu: (event) => onContextMenu(event, { kind: 'schema', connection, database: dbName, schema: schemaName }),
               },
               h('button', {
                 type: 'button', className: 'dbw-tree-toggle',
@@ -2406,40 +2660,77 @@ window.__ModuleLoader__.load({
               })
               nodes.push(...objStates.map((node, index) => node ? Object.assign({}, node, { key: (node.key || 'meta') + '-' + index, props: { ...node.props, style: { ...(node.props.style || {}), paddingLeft: '54px' } } }) : null))
               if (objEntry?.status !== 'ready') continue
-              for (const table of objEntry.items) {
-                const tableKey = connection.id + '\u0000dbtable\u0000' + dbName + '\u0000' + schemaName + '\u0000' + table.name
-                const columnsExpanded = expandedKeys.has(tableKey)
-                const tableActive = Boolean(activeTable && activeTable.connId === connection.id && activeTable.database === dbName && activeTable.schema === schemaName && activeTable.table === table.name)
-                nodes.push(h('div', {
-                  key: 'dbtable-row-' + connection.id + '\u0000' + dbName + '\u0000' + schemaName + '\u0000' + table.name,
-                  className: 'dbw-tree-row' + (tableActive ? ' dbw-tree-active' : ''), style: { paddingLeft: '45px' },
-                },
-                h('button', {
-                  type: 'button', className: 'dbw-tree-toggle',
-                  'aria-label': columnsExpanded ? t('collapseColumns', { name: table.name }) : t('expandColumns', { name: table.name }),
-                  'aria-expanded': columnsExpanded, title: columnsExpanded ? t('collapse') : t('expand'),
-                  onClick: () => onToggleKey(tableKey, connection, 'table', { database: dbName, schema: schemaName, table: table.name }),
-                }, h(Icon, { name: 'chevron', size: 12, className: 'dbw-tree-chevron' + (columnsExpanded ? ' dbw-open' : '') })),
-                h('button', {
-                  type: 'button', className: 'dbw-tree-main', 'aria-label': t('openTable', { name: table.name }), title: t('openTable', { name: table.name }),
-                  onClick: () => onOpenTable(connection, dbName, schemaName, table),
-                },
-                h('span', { className: 'dbw-tree-icon' }, h(Icon, { name: table.type === 'view' ? 'view' : 'table', size: 13 })),
-                h('span', { className: 'dbw-tree-label' }, table.name))))
-                if (!columnsExpanded) continue
-                const colEntry = metadata[columnsKey(connection.id, dbName, schemaName, table.name)]
-                const colStates = renderMetaState(colEntry, {
-                  loadingKey: 'columnsLoading', failedKey: 'columnsFailed', emptyKey: 'db-col-empty-' + tableKey, emptyText: 'columnsEmpty',
-                  retry: () => onRetryMeta(connection, 'columns', dbName, schemaName, table.name), allowEmpty: true,
-                })
-                nodes.push(...colStates.map((node, index) => node ? Object.assign({}, node, { key: (node.key || 'meta') + '-' + index, props: { ...node.props, style: { ...(node.props.style || {}), paddingLeft: '84px' } } }) : null))
-                if (colEntry?.status === 'ready') nodes.push(...renderColumnNodes(tableKey, colEntry.items, 45))
-              }
+              nodes.push(...renderObjectGroups(connection, dbName, schemaName, objEntry, 45, 84))
             }
           }
         }
       }
       return h('div', { className: 'dbw-tree-scroll', role: 'navigation', 'aria-label': t('treeLabel') }, h('div', { className: 'dbw-tree' }, nodes))
+    }
+
+    function ObjectContextMenu({ t, menu, onClose }) {
+      const ref = useRef(null)
+      const [placement, setPlacement] = useState({ left: menu?.x || 8, top: menu?.y || 8 })
+      useEffect(() => {
+        const element = ref.current
+        if (!element) return undefined
+        const place = () => {
+          const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1280
+          const viewportH = typeof window !== 'undefined' ? window.innerHeight : 800
+          const rect = element.getBoundingClientRect()
+          const height = Math.min(rect.height, viewportH - 12)
+          const width = Math.min(rect.width, viewportW - 12)
+          // Measure the actual rendered menu (including wrapped labels) after
+          // CSS max-height. Clamp against usable viewport height so a menu
+          // opened near the bottom edge flips upward rather than leaving only
+          // a sliver visible; the element scrolls if it cannot fit anywhere.
+          setPlacement({
+            left: Math.max(6, Math.min(menu.x, viewportW - width - 6)),
+            top: Math.max(6, Math.min(menu.y, viewportH - height - 6)),
+          })
+        }
+        place()
+        window.addEventListener('resize', place)
+        return () => window.removeEventListener('resize', place)
+      }, [menu])
+      useEffect(() => {
+        const first = ref.current?.querySelector('button')
+        if (first && typeof first.focus === 'function') first.focus()
+        const onPointer = (event) => { if (!ref.current || !ref.current.contains(event.target)) onClose() }
+        const onDismiss = () => onClose()
+        document.addEventListener('mousedown', onPointer, true)
+        window.addEventListener('resize', onDismiss)
+        window.addEventListener('blur', onDismiss)
+        return () => {
+          document.removeEventListener('mousedown', onPointer, true)
+          window.removeEventListener('resize', onDismiss)
+          window.removeEventListener('blur', onDismiss)
+        }
+      }, [menu])
+      if (!menu) return null
+      function onKeyDown(event) {
+        if (event.key === 'Escape') { event.preventDefault(); onClose(); return }
+        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+        event.preventDefault()
+        const buttons = [...(ref.current?.querySelectorAll('button:not(:disabled)') || [])]
+        if (buttons.length === 0) return
+        const current = buttons.indexOf(document.activeElement)
+        let next = current
+        if (event.key === 'ArrowDown') next = (current + 1) % buttons.length
+        else if (event.key === 'ArrowUp') next = (current - 1 + buttons.length) % buttons.length
+        else if (event.key === 'Home') next = 0
+        else if (event.key === 'End') next = buttons.length - 1
+        buttons[next].focus()
+      }
+      return h('div', {
+        className: 'dbw-menu-layer', onMouseDown: (event) => { if (event.target === event.currentTarget) onClose() },
+      }, h('div', {
+        ref, className: 'dbw-context-menu', role: 'menu', 'aria-label': t('contextMenuLabel'),
+        style: { left: placement.left + 'px', top: placement.top + 'px' }, onKeyDown,
+      }, menu.items.filter(Boolean).map((item, index) => h('button', {
+        key: String(item.id || index), type: 'button', role: 'menuitem', className: 'dbw-context-item' + (item.danger ? ' dbw-danger' : ''),
+        'data-dbw-action': item.id, onClick: () => { onClose(); item.onSelect() },
+      }, h('span', { className: 'dbw-context-label' }, item.label)))))
     }
 
     function MainPageV2(props) {
@@ -2453,8 +2744,14 @@ window.__ModuleLoader__.load({
       const [copyState, setCopyState] = useState(null)
       const [refreshing, setRefreshing] = useState(false)
       const [completionError, setCompletionError] = useState(null)
+      const [contextMenu, setContextMenu] = useState(null)
+      const [ddlDialog, setDdlDialog] = useState(null)
+      const [ddlCopyState, setDdlCopyState] = useState(null)
       const editorRef = useRef(null)
       const editorHostRef = useRef(null)
+      const fileInputRef = useRef(null)
+      const ddlSeqRef = useRef(0)
+      const pendingFileContextRef = useRef(null)
 
       const workspaceId = state.workspaceId
       const selectedId = workspaceId ? state.selectedByWorkspace[workspaceId] || null : null
@@ -2466,6 +2763,13 @@ window.__ModuleLoader__.load({
       const activeBottom = activeConnection ? state.bottomByConn[selectedId] || null : null
       const activeTable = activeBottom?.source === 'table' && activeBottom?.meta ? { connId: selectedId, ...activeBottom.meta } : null
       const activeCatalog = selectedId ? state.catalogs[selectedId] || null : null
+      const storedConsoles = activeConnection ? (state.consolesByConn || {})[selectedId] || null : null
+      const consoleTabs = activeConnection
+        ? storedConsoles || [{ id: 'default', title: t('consoleDefaultTitle'), draft: state.sqlDrafts[selectedId] || '' }]
+        : []
+      const activeConsoleId = activeConnection
+        ? storedConsoles ? (state.activeConsoleByConn || {})[selectedId] || storedConsoles[0]?.id || 'default' : 'default'
+        : null
       const draft = activeConnection ? state.sqlDrafts[selectedId] || '' : ''
       const running = activeBottom?.status === 'loading'
       const hasSelection = Boolean(
@@ -2473,7 +2777,7 @@ window.__ModuleLoader__.load({
         && selection.start >= 0 && selection.end <= draft.length && draft.slice(selection.start, selection.end).length > 0,
       )
       const runnable = Boolean(activeConnection && !running && draft.trim().length > 0)
-      const editorKey = activeConnection && workspaceId ? workspaceId + '\u0000' + activeConnection.id : null
+      const editorKey = activeConnection && workspaceId ? workspaceId + '\u0000' + activeConnection.id + '\u0000' + activeConsoleId : null
       const activeDatabase = activeConnection
         ? activeConnection.kind === 'sqlite' ? 'main' : state.selectedDatabaseByConn[selectedId] || null
         : null
@@ -2492,6 +2796,7 @@ window.__ModuleLoader__.load({
 
       const selectedContextKey = [workspaceId || '', selectedId || '', activeConnection?.kind || '', activeDatabase || '', activeSchema || ''].join('\u0001')
       useEffect(() => { setCompletionError(null) }, [selectedContextKey])
+      useEffect(() => { setContextMenu(null) }, [workspaceId, selectedId])
 
       useEffect(() => {
         const current = getSnapshot().workspaceId
@@ -2559,7 +2864,18 @@ window.__ModuleLoader__.load({
             const latest = getSnapshot()
             if (latest.workspaceId !== wsId || latest.selectedByWorkspace[wsId] !== connId) return
             setCopyState(null)
-            patch((current) => ({ sqlDrafts: { ...current.sqlDrafts, [connId]: value } }))
+            patch((current) => {
+              const next = { ...current, sqlDrafts: { ...current.sqlDrafts, [connId]: value } }
+              const tabs = current.consolesByConn?.[connId]
+              if (Array.isArray(tabs)) {
+                const active = current.activeConsoleByConn?.[connId] || tabs[0]?.id
+                next.consolesByConn = {
+                  ...current.consolesByConn,
+                  [connId]: tabs.map((tab) => tab.id === active ? { ...tab, draft: value } : tab),
+                }
+              }
+              return next
+            })
           },
           onSelection(start, end) {
             setSelection({ connId, start, end })
@@ -2593,6 +2909,7 @@ window.__ModuleLoader__.load({
         const stable = previous && previous.status === 'loading' ? stripTransientShared(previous._stable) : stripTransientShared(previous)
         const token = beginRequestShared('bottom:' + connId)
         setCopyState(null)
+        patch((current) => ({ noticesByConn: { ...(current.noticesByConn || {}), [connId]: null } }))
         const meta = { database: connection.kind === 'sqlite' ? null : (database || null), schema: schemaName, table: tableName, tableType }
         const page = { offset, limit, trail: Array.isArray(trail) ? trail : [] }
         setBottomShared(connId, { source: 'table', status: 'loading', result: null, error: null, meta, page, _stable: stable })
@@ -2622,6 +2939,7 @@ window.__ModuleLoader__.load({
         const stable = previous && previous.status === 'loading' ? stripTransientShared(previous._stable) : stripTransientShared(previous)
         const token = beginRequestShared('bottom:' + connId)
         setCopyState(null)
+        patch((current) => ({ noticesByConn: { ...(current.noticesByConn || {}), [connId]: null } }))
         const meta = {
           database: connection.kind === 'sqlite' ? null : (database || null),
           schema: connection.kind === 'postgres' ? (schema || 'public') : null,
@@ -2661,9 +2979,23 @@ window.__ModuleLoader__.load({
         }
         if (!text.trim()) return
         if (latest.bottomByConn[connId]?.status === 'loading') return
-        const database = connection.kind === 'sqlite' ? null : latest.selectedDatabaseByConn[connId] || null
-        const schema = connection.kind === 'postgres' ? latest.selectedSchemaByConn[connId] || 'public' : null
+        const tabs = latest.consolesByConn?.[connId]
+        const activeTab = Array.isArray(tabs) ? tabs.find((tab) => tab.id === (latest.activeConsoleByConn?.[connId] || tabs[0]?.id)) : null
+        const database = connection.kind === 'sqlite' ? null : activeTab ? activeTab.database || null : latest.selectedDatabaseByConn[connId] || null
+        const schema = connection.kind === 'postgres' ? activeTab ? activeTab.schema || 'public' : latest.selectedSchemaByConn[connId] || 'public' : null
         void runQuery(wsId, connId, text, database, schema)
+      }
+
+      function cancelExecution() {
+        const latest = getSnapshot()
+        const wsId = latest.workspaceId
+        const connId = wsId ? latest.selectedByWorkspace[wsId] || null : null
+        if (!wsId || !connId) return
+        const bottom = latest.bottomByConn[connId]
+        if (!bottom || bottom.status !== 'loading' || bottom.source !== 'query') return
+        if (cancelRequestShared('bottom:' + connId)) {
+          patch((current) => ({ noticesByConn: { ...(current.noticesByConn || {}), [connId]: { kind: 'warn', text: t('cancelPossiblyCommitted') } } }))
+        }
       }
 
       function retryTable() {
@@ -2752,8 +3084,6 @@ window.__ModuleLoader__.load({
         const wsId = getSnapshot().workspaceId
         setDialog(null)
         if (!wsId || !saved?.id) return
-        const previousSelected = getSnapshot().selectedByWorkspace[wsId] || null
-        if (previousSelected && previousSelected !== saved.id) cancelRequestShared('bottom:' + previousSelected)
         invalidateConnectionShared(saved.id)
         patch((current) => {
           const workspaceConnections = current.connectionsByWorkspace[wsId] || { status: 'idle', items: [], error: null }
@@ -2799,7 +3129,179 @@ window.__ModuleLoader__.load({
         if (!activeConnection) return
         setCopyState(null)
         setSelection({ connId: selectedId, start: 0, end: 0 })
-        patch((current) => ({ sqlDrafts: { ...current.sqlDrafts, [selectedId]: '' } }))
+        patch((current) => {
+          const next = { ...current, sqlDrafts: { ...current.sqlDrafts, [selectedId]: '' } }
+          const tabs = current.consolesByConn?.[selectedId]
+          if (Array.isArray(tabs)) {
+            const active = current.activeConsoleByConn?.[selectedId] || tabs[0]?.id
+            next.consolesByConn = {
+              ...current.consolesByConn,
+              [selectedId]: tabs.map((tab) => tab.id === active ? { ...tab, draft: '' } : tab),
+            }
+          }
+          return next
+        })
+      }
+
+      function consoleContext(connection) {
+        const latest = getSnapshot()
+        if (!connection || connection.kind === 'sqlite') return { database: null, schema: null }
+        const database = latest.selectedDatabaseByConn[connection.id] || null
+        const schema = connection.kind === 'postgres' ? (latest.selectedSchemaByConn[connection.id] || 'public') : database
+        return { database, schema }
+      }
+
+      function syncActiveConsoleContext(connId, database, schema) {
+        patch((current) => {
+          const tabs = current.consolesByConn?.[connId]
+          if (!Array.isArray(tabs)) return {}
+          const active = current.activeConsoleByConn?.[connId] || tabs[0]?.id
+          return {
+            consolesByConn: {
+              ...current.consolesByConn,
+              [connId]: tabs.map((tab) => tab.id === active ? { ...tab, database: database || null, schema: schema || null } : tab),
+            },
+          }
+        })
+      }
+
+      function createConsole(connection, options = {}) {
+        const latest = getSnapshot()
+        const wsId = latest.workspaceId
+        if (!wsId || !connection) return null
+        if (latest.selectedByWorkspace[wsId] !== connection.id) activateConnectionShared(connection.id, wsId)
+        const current = getSnapshot()
+        const currentDraft = current.sqlDrafts[connection.id] || ''
+        const old = current.consolesByConn?.[connection.id]
+        const oldContext = consoleContext(connection)
+        const tabs = Array.isArray(old) && old.length > 0
+          ? old
+          : [{ id: 'default', title: t('consoleDefaultTitle'), draft: currentDraft, ...oldContext }]
+        const activeId = current.activeConsoleByConn?.[connection.id] || tabs[0]?.id
+        const synced = tabs.map((tab) => tab.id === activeId ? { ...tab, draft: currentDraft } : tab)
+        const target = options.context || oldContext
+        const tab = {
+          id: 'console-' + Date.now().toString(36) + '-' + (synced.length + 1),
+          title: options.title || t('newConsoleTitle', { index: synced.length + 1 }),
+          draft: typeof options.draft === 'string' ? options.draft : '',
+          database: target.database || null,
+          schema: target.schema || null,
+        }
+        const selectedDatabaseByConn = { ...current.selectedDatabaseByConn }
+        const selectedSchemaByConn = { ...current.selectedSchemaByConn }
+        if (target.database) {
+          selectedDatabaseByConn[connection.id] = target.database
+          if (connection.kind === 'postgres') selectedSchemaByConn[connection.id] = target.schema || 'public'
+          else if (connection.kind === 'mysql') selectedSchemaByConn[connection.id] = target.database
+        } else if (target.database === null) {
+          delete selectedDatabaseByConn[connection.id]
+          if (connection.kind === 'mysql') delete selectedSchemaByConn[connection.id]
+        }
+        patch({
+          consolesByConn: { ...current.consolesByConn, [connection.id]: [...synced, tab] },
+          activeConsoleByConn: { ...current.activeConsoleByConn, [connection.id]: tab.id },
+          sqlDrafts: { ...current.sqlDrafts, [connection.id]: tab.draft },
+          selectedDatabaseByConn,
+          selectedSchemaByConn,
+          noticesByConn: { ...(current.noticesByConn || {}), [connection.id]: null },
+        })
+        setCopyState(null)
+        setCompletionError(null)
+        setSelection({ connId: connection.id, start: 0, end: 0 })
+        return tab
+      }
+
+      function switchConsole(connId, tabId) {
+        const latest = getSnapshot()
+        const tabs = latest.consolesByConn?.[connId]
+        if (!Array.isArray(tabs) || tabs.length === 0) return
+        const currentId = latest.activeConsoleByConn?.[connId] || tabs[0]?.id
+        if (currentId === tabId) return
+        const target = tabs.find((tab) => tab.id === tabId)
+        if (!target) return
+        const currentDraft = latest.sqlDrafts[connId] || ''
+        const updated = tabs.map((tab) => tab.id === currentId ? { ...tab, draft: currentDraft } : tab)
+        const selectedDatabaseByConn = { ...latest.selectedDatabaseByConn }
+        const selectedSchemaByConn = { ...latest.selectedSchemaByConn }
+        if (target.database) {
+          selectedDatabaseByConn[connId] = target.database
+          if (target.schema) selectedSchemaByConn[connId] = target.schema
+        } else {
+          delete selectedDatabaseByConn[connId]
+          if (target.schema === null) delete selectedSchemaByConn[connId]
+        }
+        patch({
+          consolesByConn: { ...latest.consolesByConn, [connId]: updated },
+          activeConsoleByConn: { ...latest.activeConsoleByConn, [connId]: tabId },
+          sqlDrafts: { ...latest.sqlDrafts, [connId]: target.draft || '' },
+          selectedDatabaseByConn,
+          selectedSchemaByConn,
+        })
+        setCopyState(null)
+        setCompletionError(null)
+        setSelection({ connId, start: 0, end: 0 })
+      }
+
+      async function readSqlFile(event) {
+        const file = event?.target?.files?.[0]
+        if (!file) return
+        const pending = pendingFileContextRef.current
+        pendingFileContextRef.current = null
+        const connId = pending?.connectionId || getSnapshot().selectedByWorkspace[getSnapshot().workspaceId] || null
+        const connection = (getSnapshot().connectionsByWorkspace[getSnapshot().workspaceId]?.items || []).find((entry) => entry.id === connId)
+        try {
+          const text = await file.text()
+          if (!connection) return
+          const bound = pending ? { database: pending.database || null, schema: pending.schema || null } : undefined
+          const tab = createConsole(connection, { title: file.name || 'query.sql', draft: text, context: bound })
+          if (tab) {
+            const targetLabel = connection.kind === 'sqlite' ? 'main'
+              : bound?.database ? (connection.kind === 'postgres' ? bound.database + '.' + (bound.schema || 'public') : bound.database) : t('sqlContextNoDatabase')
+            patch((current) => ({ noticesByConn: { ...(current.noticesByConn || {}), [connection.id]: { kind: 'info', text: t('sqlFileOpened', { name: file.name || 'query.sql', target: connection.name + ' · ' + targetLabel }) } } }))
+          }
+        } catch (error) {
+          if (connection) patch((current) => ({ noticesByConn: { ...(current.noticesByConn || {}), [connection.id]: { kind: 'error', text: t('sqlFileReadError', { message: String(error?.message || error) }) } } }))
+        } finally {
+          if (event?.target) event.target.value = ''
+        }
+      }
+
+      function openSqlFilePicker(connection, context = null) {
+        const latest = getSnapshot()
+        const wsId = latest.workspaceId
+        if (!wsId || !connection) return
+        pendingFileContextRef.current = context
+          ? { connectionId: connection.id, database: context.database || null, schema: context.schema || null }
+          : { connectionId: connection.id, ...consoleContext(connection) }
+        if (latest.selectedByWorkspace[wsId] !== connection.id) activateConnectionShared(connection.id, wsId)
+        if (fileInputRef.current) {
+          fileInputRef.current.value = ''
+          fileInputRef.current.click()
+        }
+      }
+
+      function exportCurrentConsole(connection) {
+        if (!connection) return
+        try {
+          const latest = getSnapshot()
+          const text = latest.sqlDrafts[connection.id] || ''
+          const tabs = latest.consolesByConn?.[connection.id] || []
+          const activeTab = tabs.find((tab) => tab.id === (latest.activeConsoleByConn?.[connection.id] || tabs[0]?.id))
+          const rawName = activeTab?.title || 'query.sql'
+          const filename = /\.sql$/i.test(rawName) ? rawName : rawName.replace(/[\\/:*?"<>|]+/g, '_') + '.sql'
+          const blob = new Blob([text], { type: 'application/sql;charset=utf-8' })
+          const url = URL.createObjectURL(blob)
+          const a = document.createElement('a')
+          a.href = url
+          a.download = filename
+          a.style.display = 'none'
+          document.body.appendChild(a)
+          a.click()
+          a.remove()
+          setTimeout(() => URL.revokeObjectURL(url), 0)
+        } catch {
+          patch((current) => ({ noticesByConn: { ...(current.noticesByConn || {}), [connection.id]: { kind: 'error', text: t('sqlFileExportFailed') } } }))
+        }
       }
 
       function toggleRoot(connection) {
@@ -2865,6 +3367,7 @@ window.__ModuleLoader__.load({
           }
           return { expandedKeys: expanded, selectedDatabaseByConn, selectedSchemaByConn }
         })
+        syncActiveConsoleContext(connection.id, dbName, connection.kind === 'postgres' ? 'public' : dbName)
         setCopyState(null)
         void ensureConnectionScaffoldShared(wsId, connection).catch(() => {})
       }
@@ -2885,6 +3388,7 @@ window.__ModuleLoader__.load({
             selectedSchemaByConn: { ...current.selectedSchemaByConn, [connection.id]: schemaName },
           }
         })
+        syncActiveConsoleContext(connection.id, dbName, schemaName)
         setCopyState(null)
         void ensureObjectsShared(wsId, connection.id, dbName, schemaName).catch(() => {})
       }
@@ -2898,6 +3402,11 @@ window.__ModuleLoader__.load({
         const schemaName = network ? schemaOrTable : databaseOrSchema
         const table = network ? maybeTable : schemaOrTable
         if (!table || !table.name) return
+        // Opening a table/view is a data action, not an explicit context
+        // switch. Never retarget an existing SQL draft (especially with DML)
+        // merely because its data was clicked; use explicit database/schema
+        // selection, another console, or a new tab bound to a target instead.
+        const keepConsoleTarget = network && ((latest.sqlDrafts[connection.id] || '').trim().length > 0 || Array.isArray(latest.consolesByConn?.[connection.id]))
         activateConnectionShared(connection.id, wsId)
         patch((current) => {
           const expanded = new Set(current.expandedKeys)
@@ -2906,14 +3415,14 @@ window.__ModuleLoader__.load({
           const selectedSchemaByConn = { ...current.selectedSchemaByConn }
           if (network) {
             expanded.add(connection.id + '\u0000db\u0000' + database)
-            selectedDatabaseByConn[connection.id] = database
+            if (!keepConsoleTarget) selectedDatabaseByConn[connection.id] = database
             if (connection.kind === 'postgres') {
               expanded.add(connection.id + '\u0000dbschema\u0000' + database + '\u0000' + schemaName)
               expanded.add(connection.id + '\u0000dbtable\u0000' + database + '\u0000' + schemaName + '\u0000' + table.name)
-              selectedSchemaByConn[connection.id] = schemaName
+              if (!keepConsoleTarget) selectedSchemaByConn[connection.id] = schemaName
             } else {
               expanded.add(connection.id + '\u0000dbtable\u0000' + database + '\u0000' + database + '\u0000' + table.name)
-              selectedSchemaByConn[connection.id] = database
+              if (!keepConsoleTarget) selectedSchemaByConn[connection.id] = database
             }
           } else {
             expanded.add(connection.id + '\u0000schema\u0000' + schemaName)
@@ -2922,7 +3431,20 @@ window.__ModuleLoader__.load({
           return { expandedKeys: expanded, selectedDatabaseByConn, selectedSchemaByConn }
         })
         setCopyState(null)
+        if (network && !keepConsoleTarget) syncActiveConsoleContext(connection.id, database, schemaName)
         if (!network && !getSnapshot().catalogs[connection.id]?.data) void loadCatalogShared(wsId, connection.id).catch(() => {})
+        // Clicking a table/view name opens its data and also expands its
+        // columns. Request the column metadata for the exact object identity;
+        // ensureColumnsShared deduplicates an in-flight request and caches a
+        // ready result by [connection, database, schema, table].
+        if (network) void ensureColumnsShared(wsId, connection.id, database, schemaName, table.name).catch(() => {})
+        const bottomNow = getSnapshot().bottomByConn[connection.id]
+        if (bottomNow && bottomNow.status === 'loading') {
+          if (bottomNow.source === 'query') {
+            patch((current) => ({ noticesByConn: { ...(current.noticesByConn || {}), [connection.id]: { kind: 'info', text: t('tableOpenDuringQuery') } } }))
+          }
+          return
+        }
         void loadTable(connection.id, wsId, database, schemaName, table.name, table.type, 0, DEFAULT_PAGE_SIZE, [])
       }
 
@@ -2946,6 +3468,316 @@ window.__ModuleLoader__.load({
         }
       }
 
+      function quoteSqlIdentifier(name, kind) {
+        const text = String(name)
+        return kind === 'mysql' ? '`' + text.replace(/`/g, '``') + '`' : '"' + text.replace(/"/g, '""') + '"'
+      }
+
+      function qualifiedObjectName(connection, database, schema, name) {
+        if (connection.kind === 'mysql') return (database ? quoteSqlIdentifier(database, 'mysql') + '.' : '') + quoteSqlIdentifier(name, 'mysql')
+        if (connection.kind === 'postgres') return (schema ? quoteSqlIdentifier(schema, 'postgres') + '.' : '') + quoteSqlIdentifier(name, 'postgres')
+        return quoteSqlIdentifier('main', 'sqlite') + '.' + quoteSqlIdentifier(name, 'sqlite')
+      }
+
+      function scopeForTarget(target) {
+        const connection = target.connection
+        if (!connection || connection.kind === 'sqlite') return { database: null, schema: null }
+        const latest = getSnapshot()
+        if (target.kind === 'schema') return { database: target.database, schema: target.schema }
+        if (target.kind === 'database') {
+          const activeSchema = latest.selectedByWorkspace[latest.workspaceId] === connection.id ? latest.selectedSchemaByConn[connection.id] : null
+          return { database: target.database, schema: connection.kind === 'postgres' ? (latest.selectedDatabaseByConn[connection.id] === target.database && activeSchema ? activeSchema : 'public') : target.database }
+        }
+        if (target.kind === 'connection') return consoleContext(connection)
+        return { database: target.database || null, schema: target.schema || null }
+      }
+
+      function scopePrefix(connection, scope) {
+        if (connection.kind === 'mysql') return scope.database ? quoteSqlIdentifier(scope.database, 'mysql') + '.' : ''
+        if (connection.kind === 'postgres') return scope.schema ? quoteSqlIdentifier(scope.schema, 'postgres') + '.' : ''
+        return ''
+      }
+
+      function setConnNotice(connId, kind, text) {
+        patch((current) => ({ noticesByConn: { ...(current.noticesByConn || {}), [connId]: { kind, text } } }))
+      }
+
+      async function copyPlain(text, connection, okKey = 'copied') {
+        try {
+          if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') throw new Error('clipboard unavailable')
+          await navigator.clipboard.writeText(String(text))
+          setConnNotice(connection.id, 'info', t(okKey))
+        } catch {
+          setConnNotice(connection.id, 'error', t('ddlCopyFailed'))
+        }
+      }
+
+      function openTemplate(target, title, draft) {
+        const scope = scopeForTarget(target)
+        createConsole(target.connection, {
+          title,
+          draft,
+          context: { database: scope.database || null, schema: scope.schema || null },
+        })
+      }
+
+      function definitionBody(target) {
+        const wsId = getSnapshot().workspaceId
+        const connection = target.connection
+        const body = { action: 'definition', workspaceId: wsId, connectionId: connection.id }
+        if (connection.kind === 'sqlite') body.schema = 'main'
+        else {
+          if (target.database) body.database = target.database
+          if (connection.kind === 'postgres' && target.schema) body.schema = target.schema
+        }
+        if (target.kind === 'routine') {
+          body.name = target.routine.name
+          body.objectType = target.routine.type
+          if (target.routine.identity !== undefined && target.routine.identity !== null) body.identity = String(target.routine.identity)
+        } else {
+          body.name = target.table.name
+          body.objectType = target.table.type === 'materialized_view' ? 'materialized_view' : target.table.type === 'view' ? 'view' : 'table'
+        }
+        return body
+      }
+
+      async function fetchDefinition(target) {
+        if (!definitionBody(target).workspaceId) throw new Error('no workspace')
+        return apiRequest(definitionBody(target))
+      }
+
+      async function openDefinition(target) {
+        const connection = target.connection
+        const name = target.kind === 'routine' ? (target.routine.signature || target.routine.name) : target.table.name
+        const seq = ++ddlSeqRef.current
+        setDdlCopyState(null)
+        setDdlDialog({ seq, name, connectionName: connection.name, loading: true, sql: '', error: null })
+        try {
+          const data = await fetchDefinition(target)
+          if (ddlSeqRef.current !== seq) return
+          setDdlDialog((current) => current && current.seq === seq ? { ...current, loading: false, sql: typeof data?.sql === 'string' ? data.sql : '' } : current)
+        } catch (error) {
+          if (ddlSeqRef.current !== seq) return
+          setDdlDialog((current) => current && current.seq === seq ? { ...current, loading: false, error: errorInfo(error) } : current)
+        }
+      }
+
+      async function copyDefinition(target) {
+        try {
+          const data = await fetchDefinition(target)
+          await copyPlain(data?.sql || '', target.connection, 'ddlCopied')
+        } catch (error) {
+          setConnNotice(target.connection.id, 'error', formatError(t, errorInfo(error)))
+        }
+      }
+
+      async function copyDdlDialogText() {
+        if (!ddlDialog) return
+        try {
+          if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') throw new Error('clipboard unavailable')
+          await navigator.clipboard.writeText(ddlDialog.sql || '')
+          setDdlCopyState({ ok: true, text: t('ddlCopied') })
+        } catch {
+          setDdlCopyState({ ok: false, text: t('ddlCopyFailed') })
+        }
+      }
+
+      function openRoutine(connection, database, schema, routine) {
+        void openDefinition({ kind: 'routine', connection, database, schema, routine })
+      }
+
+      function expandColumnsForTarget(target) {
+        const connection = target.connection
+        const wsId = getSnapshot().workspaceId
+        if (!wsId || target.kind !== 'table') return
+        const database = connection.kind === 'sqlite' ? null : target.database
+        const schema = target.schema
+        const name = target.table.name
+        const tableKey = connection.kind === 'sqlite'
+          ? connection.id + '\u0000table\u0000' + schema + '\u0000' + name
+          : connection.id + '\u0000dbtable\u0000' + database + '\u0000' + schema + '\u0000' + name
+        patch((current) => ({ expandedKeys: new Set([...current.expandedKeys, tableKey]) }))
+        if (connection.kind !== 'sqlite') void ensureColumnsShared(wsId, connection.id, database, schema, name).catch(() => {})
+      }
+
+      function refreshScope(target) {
+        const wsId = getSnapshot().workspaceId
+        const connection = target.connection
+        if (!wsId || !connection) return
+        setCopyState(null)
+        if (target.kind === 'connection') {
+          invalidateMetadataScopeShared(connection.id, {})
+          void ensureConnectionScaffoldShared(wsId, connection, { force: true }).catch(() => {})
+          return
+        }
+        if (target.kind === 'database') {
+          invalidateMetadataScopeShared(connection.id, { database: target.database })
+          if (connection.kind === 'mysql') {
+            void ensureObjectsShared(wsId, connection.id, target.database, target.database).catch(() => {})
+          } else if (connection.kind === 'postgres') {
+            void ensureSchemasShared(wsId, connection.id, target.database).then((entry) => {
+              if (!entry || getSnapshot().workspaceId !== wsId) return
+              const activeSchema = getSnapshot().selectedSchemaByConn[connection.id]
+              for (const schema of entry.items || []) {
+                const key = connection.id + '\u0000dbschema\u0000' + target.database + '\u0000' + schema.name
+                if (schema.name === activeSchema || getSnapshot().expandedKeys.has(key)) void ensureObjectsShared(wsId, connection.id, target.database, schema.name).catch(() => {})
+              }
+            }).catch(() => {})
+          }
+          return
+        }
+        if (target.kind === 'schema') {
+          invalidateMetadataScopeShared(connection.id, { database: target.database, schema: target.schema })
+          void ensureObjectsShared(wsId, connection.id, target.database, target.schema).then((entry) => {
+            if (!entry || getSnapshot().workspaceId !== wsId) return
+            for (const item of entry.items || []) {
+              const key = connection.id + '\u0000dbtable\u0000' + target.database + '\u0000' + target.schema + '\u0000' + item.name
+              if (getSnapshot().expandedKeys.has(key)) void ensureColumnsShared(wsId, connection.id, target.database, target.schema, item.name).catch(() => {})
+            }
+          }).catch(() => {})
+          return
+        }
+        if (target.kind === 'table') {
+          if (connection.kind === 'sqlite') {
+            void loadCatalogShared(wsId, connection.id, { force: true }).catch(() => {})
+            return
+          }
+          invalidateMetadataScopeShared(connection.id, { database: target.database, schema: target.schema, table: target.table.name })
+          void ensureColumnsShared(wsId, connection.id, target.database, target.schema, target.table.name).catch(() => {})
+        }
+      }
+
+      function routineArgumentList(routine) {
+        const signature = String(routine?.signature || '')
+        const open = signature.indexOf('(')
+        const close = signature.lastIndexOf(')')
+        return open >= 0 && close > open ? signature.slice(open + 1, close).trim() : ''
+      }
+
+      function routineHasSignatureList(routine) {
+        const signature = String(routine?.signature || '')
+        return signature.indexOf('(') >= 0 && signature.lastIndexOf(')') > signature.indexOf('(')
+      }
+
+      function routinePlaceholders(args) {
+        if (!args) return ''
+        const parts = []
+        let depth = 0
+        let quote = null
+        let token = ''
+        for (let i = 0; i < args.length; i++) {
+          const ch = args[i]
+          if (quote) {
+            token += ch
+            if (ch === quote) {
+              if (args[i + 1] === quote) { token += args[++i] } else quote = null
+            }
+            continue
+          }
+          if (ch === "'" || ch === '"') { quote = ch; token += ch; continue }
+          if (ch === '(' || ch === '[') { depth += 1; token += ch; continue }
+          if (ch === ')' || ch === ']') { depth = Math.max(0, depth - 1); token += ch; continue }
+          if (ch === ',' && depth === 0) { parts.push(token.trim()); token = ''; continue }
+          token += ch
+        }
+        if (token.trim() || parts.length > 0) parts.push(token.trim())
+        return parts.filter((part) => part.length > 0).map(() => 'NULL').join(', ')
+      }
+
+      function buildContextMenu(event, target) {
+        event.preventDefault()
+        event.stopPropagation()
+        const connection = target.connection
+        if (!connection) return
+        const kind = target.kind
+        const scope = scopeForTarget(target)
+        const items = []
+        const add = (id, labelKey, onSelect, options = {}) => items.push({ id, label: t(labelKey), onSelect, ...options })
+        const newConsole = () => {
+          createConsole(connection, {
+            title: kind === 'connection' ? undefined : (kind === 'table' ? target.table.name : kind === 'routine' ? (target.routine.signature || target.routine.name) : kind === 'schema' ? target.schema : target.database),
+            draft: '',
+            context: { database: scope.database || null, schema: scope.schema || null },
+          })
+        }
+        const openSql = () => openSqlFilePicker(connection, { database: scope.database || null, schema: scope.schema || null })
+        const prefix = scopePrefix(connection, scope)
+        const addTemplates = () => {
+          if (!connection || (connection.kind === 'postgres' && !scope.database)) return
+          add('template:create-table', 'actionGenerateCreateTable', () => openTemplate(target, 'CREATE TABLE', '-- ' + t('actionGenerateCreateTable') + '\nCREATE TABLE ' + prefix + 'new_table (\n  id BIGINT PRIMARY KEY,\n  name VARCHAR(255)\n);\n'))
+          add('template:create-view', 'actionGenerateCreateView', () => openTemplate(target, 'CREATE VIEW', '-- ' + t('actionGenerateCreateView') + '\nCREATE VIEW ' + prefix + 'new_view AS\nSELECT id, name\nFROM ' + prefix + 'new_table;\n'))
+        }
+        if (kind === 'connection') {
+          add('new-console', 'actionNewConsole', newConsole)
+          add('open-sql', 'actionOpenSqlFile', openSql)
+          if (getSnapshot().sqlDrafts[connection.id]) add('export-sql', 'actionExportSqlFile', () => exportCurrentConsole(connection))
+          add('copy-summary', 'actionCopyConnection', () => { void copyPlain(connection.name + ' · ' + connectionSummary(connection), connection) })
+          add('refresh', 'actionRefreshConnection', () => refreshScope(target))
+          if (connection.kind === 'sqlite') addTemplates()
+          add('edit', 'actionEditConnection', () => setDialog({ mode: 'edit', connection }))
+          add('delete', 'actionDeleteConnection', () => setDeleteTarget(connection), { danger: true })
+        } else if (kind === 'database') {
+          add('new-console', 'actionNewConsole', newConsole)
+          add('open-sql', 'actionOpenSqlFile', openSql)
+          add('set-db', 'actionSetActiveDatabase', () => selectDatabase(connection, target.database))
+          add('refresh-db', 'actionRefreshDatabase', () => refreshScope(target))
+          add('copy-name', 'actionCopyName', () => { void copyPlain(target.database, connection) })
+          addTemplates()
+        } else if (kind === 'schema') {
+          add('new-console', 'actionNewConsole', newConsole)
+          add('open-sql', 'actionOpenSqlFile', openSql)
+          add('set-schema', 'actionSetActiveSchema', () => selectSchema(connection, target.database, target.schema))
+          add('refresh-schema', 'actionRefreshSchema', () => refreshScope(target))
+          add('copy-name', 'actionCopyName', () => { void copyPlain(target.schema, connection) })
+          if (connection.kind === 'postgres') add('template:create-schema', 'actionGenerateCreateSchema', () => openTemplate(target, 'CREATE SCHEMA', 'CREATE SCHEMA ' + quoteSqlIdentifier('new_schema', 'postgres') + ';\n'))
+          addTemplates()
+        } else if (kind === 'table') {
+          const name = target.table.name
+          const qualified = qualifiedObjectName(connection, target.database, target.schema, name)
+          const isView = target.table.type === 'view' || target.table.type === 'materialized_view'
+          add('new-console', 'actionNewConsole', newConsole)
+          add('open-data', 'actionOpenData', () => connection.kind === 'sqlite' ? openTable(connection, target.schema, target.table) : openTable(connection, target.database, target.schema, target.table))
+          add('open-structure', 'actionOpenStructure', () => expandColumnsForTarget(target))
+          if (target.table.type !== 'foreign_table') {
+            add('view-ddl', 'actionViewDdl', () => { void openDefinition(target) })
+            add('copy-ddl', 'actionCopyDdl', () => { void copyDefinition(target) })
+          }
+          add('copy-qualified', 'actionCopyQualifiedName', () => { void copyPlain(qualified, connection) })
+          add('generate-select', 'actionGenerateSelect', () => openTemplate(target, 'SELECT · ' + name, '-- ' + t('actionGenerateSelect') + '\nSELECT *\nFROM ' + qualified + '\nLIMIT 100;\n'))
+          if (!isView && target.table.type !== 'foreign_table') {
+            add('template:alter-table', 'actionGenerateAlterTable', () => openTemplate(target, 'ALTER TABLE · ' + name, '-- ' + t('actionGenerateAlterTable') + '\nALTER TABLE ' + qualified + '\n  ADD COLUMN new_column TEXT;\n'))
+            add('template:drop-table', 'actionGenerateDropTable', () => openTemplate(target, 'DROP TABLE · ' + name, '-- ' + t('actionGenerateDropTable') + ' · ' + t('run') + ' ' + t('shortcut') + '\nDROP TABLE ' + qualified + ';\n'))
+          } else if (isView) {
+            if (connection.kind !== 'sqlite' && target.table.type === 'view') {
+              add('template:modify-view', 'actionGenerateModifyView', () => openTemplate(target, 'VIEW · ' + name, '-- ' + t('actionGenerateModifyView') + '\nCREATE OR REPLACE VIEW ' + qualified + ' AS\nSELECT 1 AS value;\n'))
+            }
+            const dropKeyword = target.table.type === 'materialized_view' ? 'DROP MATERIALIZED VIEW' : 'DROP VIEW'
+            add('template:drop-view', 'actionGenerateDropView', () => openTemplate(target, 'DROP VIEW · ' + name, '-- ' + t('actionGenerateDropView') + '\n' + dropKeyword + ' ' + qualified + ';\n'))
+          }
+          add('refresh-columns', 'actionRefreshTable', () => refreshScope(target))
+        } else if (kind === 'routine') {
+          const routine = target.routine
+          const keyword = routine.type === 'procedure' ? 'PROCEDURE' : 'FUNCTION'
+          const qualified = qualifiedObjectName(connection, target.database, target.schema, routine.name)
+          const args = routineArgumentList(routine)
+          const placeholders = routinePlaceholders(args)
+          const title = routine.signature || routine.name
+          add('new-console', 'actionNewConsole', newConsole)
+          add('open-sql', 'actionOpenSqlFile', openSql)
+          add('view-ddl', 'actionViewDdl', () => { void openDefinition(target) })
+          add('copy-ddl', 'actionCopyDdl', () => { void copyDefinition(target) })
+          add('copy-qualified', 'actionCopyQualifiedName', () => { void copyPlain(qualified, connection) })
+          add('copy-signature', 'actionCopyName', () => { void copyPlain(routine.signature || routine.name, connection) })
+          if (routineHasSignatureList(routine)) {
+            const call = routine.type === 'procedure' ? 'CALL ' + qualified + '(' + placeholders + ');' : 'SELECT ' + qualified + '(' + placeholders + ');'
+            add('template:call-routine', 'actionGenerateCallRoutine', () => openTemplate(target, 'CALL · ' + routine.name, '-- ' + t('actionGenerateCallRoutine') + '\n' + call + '\n'))
+          }
+          const dropArgs = connection.kind === 'postgres' ? '(' + args + ')' : ''
+          add('template:drop-routine', 'actionGenerateDropRoutine', () => openTemplate(target, 'DROP ' + keyword + ' · ' + routine.name, '-- ' + t('actionGenerateDropRoutine') + '\nDROP ' + keyword + ' ' + qualified + dropArgs + ';\n'))
+        }
+        if (items.length > 0) setContextMenu({ x: event.clientX || 12, y: event.clientY || 12, items })
+      }
+
       const topbar = h('header', { className: 'dbw-topbar' },
         h('div', { className: 'dbw-brand' },
           h('span', { className: 'dbw-brand-glyph' }, h(WorkbenchGlyph, { size: 22 })),
@@ -2962,8 +3794,6 @@ window.__ModuleLoader__.load({
               return h('option', { key: id, value: id }, String(workspace.title || id))
             })))
           : null,
-        h('span', { className: 'dbw-readonly-badge', title: t('readOnlyBoundaryNote') },
-          h(Icon, { name: 'lock', size: 11 }), t('readOnly')),
         workspaceItems.length > 0
           ? h('button', {
             type: 'button', className: 'dbw-btn dbw-btn-sm', disabled: refreshing || !workspaceId, onClick: () => { void handleRefresh() },
@@ -2999,17 +3829,35 @@ window.__ModuleLoader__.load({
             }, h(Icon, { name: 'layers', size: 11 }), h('span', null, contextDisplay)) : null),
           h('div', { className: 'dbw-editor-actions' },
             activeConnection ? h('span', { className: 'dbw-shortcut' }, t('shortcut')) : null,
+            activeConnection
+              ? h('button', {
+                type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', title: t('actionNewConsole'), 'aria-label': t('actionNewConsole'),
+                onClick: () => createConsole(activeConnection),
+              }, h(Icon, { name: 'plus', size: 12 }))
+              : null,
             hasSelection && !running
               ? h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', onClick: () => runEditorCurrent(false) }, t('runAll'))
               : null,
             activeConnection && draft.length > 0
               ? h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost', onClick: clearDraft }, t('clear'))
               : null,
+            running && activeBottom?.source === 'query'
+              ? h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-ghost dbw-danger-hover', onClick: cancelExecution }, t('cancelExecution'))
+              : null,
             h('button', {
               type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-primary', disabled: !runnable,
               onClick: () => runEditorCurrent(true),
             }, running ? h('span', { className: 'dbw-spin' }) : h(Icon, { name: 'play', size: 12 }),
             t(running ? 'running' : hasSelection ? 'runSelection' : 'run')))),
+        activeConnection
+          ? h('div', { className: 'dbw-console-tabs', role: 'tablist', 'aria-label': t('consoleTabsLabel') },
+            consoleTabs.map((tab) => h('button', {
+              key: tab.id, type: 'button', role: 'tab', 'aria-selected': tab.id === activeConsoleId,
+              'data-dbw-console-tab': tab.id, title: tab.title,
+              className: 'dbw-console-tab' + (tab.id === activeConsoleId ? ' dbw-console-tab-active' : ''),
+              onClick: () => switchConsole(selectedId, tab.id),
+            }, tab.title)))
+          : null,
         h('div', { className: 'dbw-editor-shell dbw-editor-cm' },
           activeConnection
             ? h('div', {
@@ -3023,7 +3871,20 @@ window.__ModuleLoader__.load({
         completionError
           ? h('div', { className: 'dbw-editor-completion-error', role: 'alert' },
             h(Icon, { name: 'alert', size: 12 }), h('span', null, t('completionError', { message: completionError })))
-          : null)
+          : null,
+        activeConnection && state.noticesByConn?.[selectedId]
+          ? h('div', {
+            className: 'dbw-execution-notice ' + (state.noticesByConn[selectedId].kind === 'error' || state.noticesByConn[selectedId].kind === 'warn' ? 'dbw-execution-notice-warn' : 'dbw-execution-notice-info'),
+            role: state.noticesByConn[selectedId].kind === 'info' ? 'status' : 'alert', 'data-dbw-notice': state.noticesByConn[selectedId].kind,
+          }, h(Icon, { name: state.noticesByConn[selectedId].kind === 'info' ? 'check' : 'alert', size: 12 }),
+          h('span', null, state.noticesByConn[selectedId].text),
+          h('button', { type: 'button', className: 'dbw-icon-btn', 'aria-label': t('ddlClose'), title: t('ddlClose'), onClick: () => patch((current) => ({ noticesByConn: { ...(current.noticesByConn || {}), [selectedId]: null } })) }, h(Icon, { name: 'x', size: 11 })))
+          : null,
+        h('input', {
+          type: 'file', accept: '.sql,.txt,text/plain,application/sql', ref: fileInputRef, tabIndex: -1,
+          'aria-hidden': 'true', 'data-dbw-sql-file': 'true', style: { display: 'none' },
+          onChange: (event) => { void readSqlFile(event) },
+        }))
 
       const rightPane = h('div', { className: 'dbw-right' },
         editorPane,
@@ -3067,12 +3928,47 @@ window.__ModuleLoader__.load({
           onSelectDatabase: selectDatabase,
           onSelectSchema: selectSchema,
           onOpenTable: openTable,
+          onOpenRoutine: openRoutine,
+          onContextMenu: buildContextMenu,
         }),
         leftFoot)
 
       return h(Fragment, null,
         h('style', { 'data-dbw-style': 'main' }, CSS),
         h('div', { className: 'dbw-root' }, topbar, h('div', { className: 'dbw-body' }, leftPane, rightPane)),
+        contextMenu
+          ? h(ObjectContextMenu, { t, menu: contextMenu, onClose: () => setContextMenu(null) })
+          : null,
+        ddlDialog
+          ? h('div', {
+            className: 'dbw-modal-backdrop', role: 'presentation',
+            onMouseDown: (event) => { if (event.target === event.currentTarget) { ddlSeqRef.current += 1; setDdlDialog(null) } },
+          }, h('div', { className: 'dbw-modal dbw-ddl-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('ddlDialogTitle', { name: ddlDialog.name }) },
+            h('div', { className: 'dbw-modal-head' },
+              h('div', { className: 'dbw-ddl-title-wrap' },
+                h('h2', { className: 'dbw-modal-title' }, t('ddlDialogTitle', { name: ddlDialog.name })),
+                h('div', { className: 'dbw-hint' }, ddlDialog.connectionName)),
+              h('button', {
+                type: 'button', className: 'dbw-icon-btn', 'aria-label': t('ddlClose'), title: t('ddlClose'),
+                onClick: () => { ddlSeqRef.current += 1; setDdlDialog(null) },
+              }, h(Icon, { name: 'x', size: 13 }))),
+            h('div', { className: 'dbw-modal-body dbw-ddl-body' },
+              ddlDialog.loading
+                ? h('div', { className: 'dbw-loading-result', role: 'status' }, h('span', { className: 'dbw-spin' }), t('ddlLoading'))
+                : ddlDialog.error
+                  ? h('div', { className: 'dbw-error-box', role: 'alert' },
+                    h('div', { className: 'dbw-error-box-head' }, h(Icon, { name: 'alert', size: 15 }),
+                      h('span', null, t('ddlFailed')), ddlDialog.error.code ? h('span', { className: 'dbw-error-code' }, ddlDialog.error.code) : null),
+                    h('div', { className: 'dbw-error-detail' }, formatError(t, ddlDialog.error, { detail: true })))
+                  : h('pre', { className: 'dbw-ddl-pre', 'data-dbw-ddl': 'true', tabIndex: 0 }, ddlDialog.sql || '')),
+            h('div', { className: 'dbw-ddl-foot' },
+              ddlCopyState
+                ? h('span', { className: 'dbw-copy-status' + (ddlCopyState.ok ? '' : ' dbw-copy-error'), role: 'status' }, ddlCopyState.text)
+                : h('span', null),
+              h('div', { className: 'dbw-ddl-actions' },
+                h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm', onClick: () => { ddlSeqRef.current += 1; setDdlDialog(null) } }, t('ddlClose')),
+                h('button', { type: 'button', className: 'dbw-btn dbw-btn-sm dbw-btn-primary', disabled: ddlDialog.loading || Boolean(ddlDialog.error), onClick: () => { void copyDdlDialogText() } }, h(Icon, { name: 'copy', size: 12 }), t('ddlCopy'))))))
+          : null,
         dialog
           ? h(ConnectionDialog, {
             key: dialog.mode === 'edit' ? 'edit-' + dialog.connection.id : 'new',

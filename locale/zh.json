@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "数据库工作台",
-    "description": "在 DSH 内浏览已注册工作区中的只读数据库。支持隔离的 SQLite、PostgreSQL 与 MySQL 连接、结构树、SQL 编辑器、分页数据和 CSV 导出；密码只在本次 Host 内存中保留，不写入磁盘。"
+    "description": "在 DSH 中浏览并编辑已注册工作区的数据库。支持隔离的 SQLite、PostgreSQL 与 MySQL 连接、逐条自动提交的读写 SQL、按表/视图/例程分组的对象浏览器、右键操作与 DDL 查看。密码只保留在本次 Host 内存，不写入磁盘。"
   }
 }

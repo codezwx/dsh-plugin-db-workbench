@@ -413,7 +413,11 @@ test('metadata operations are lazy, use the selected database, and keep secrets 
   await rejectsWithoutRun(() => service.query(wsA.id, pgDefault.id, { sql: 'SELECT 1', schema: 'bad\u0001schema' }), validation)
   await rejectsWithoutRun(() => service.query(wsA.id, mysqlAny.id, { sql: 'SELECT 1', schema: 'shop' }), invalidOperation)
   await rejectsWithoutRun(() => service.query(wsA.id, sqlite.id, { sql: 'SELECT 1', schema: 'main' }), invalidOperation)
-  await rejectsWithoutRun(() => service.query(wsA.id, mysqlAny.id, { sql: 'DELETE FROM shop.orders' }), (error) => error.code === 'SQL_NOT_READ_ONLY')
+  result = await service.query(wsA.id, mysqlAny.id, { sql: 'DELETE FROM shop.orders' })
+  op = take()
+  assert.equal(op.kind, 'query')
+  assert.equal(Object.hasOwn(op.target, 'database'), false)
+  assert.deepEqual(optionsWithoutTimeout(op), { sql: 'DELETE FROM shop.orders', maxRows: 500 })
   await rejectsWithoutRun(() => service.query(wsA.id, sqlite.id, { database: 'other', sql: 'SELECT 1' }), invalidIdentifier)
   result = await service.query(wsA.id, sqlite.id, { database: 'main', sql: 'SELECT 1' })
   op = take()
@@ -559,7 +563,7 @@ test('strict API shapes for metadata actions and their service dispatch', async 
   assert.equal((await response.json()).error.code, 'RESULT_TOO_LARGE')
 })
 
-test('MySQL lexical gate permits read-only SHOW/DESCRIBE and still rejects writes, DDL and multi-statements', () => {
+test('MySQL lexical gate permits writes, DDL and SHOW/DESCRIBE while rejecting transaction control and multi-statements', () => {
   assert.equal(checkSql('mysql', 'SHOW DATABASES'), 'SHOW')
   assert.equal(checkSql('mysql', 'SHOW FULL TABLES FROM shop'), 'SHOW')
   assert.equal(checkSql('mysql', 'SHOW FULL COLUMNS FROM shop.orders'), 'SHOW')
@@ -567,16 +571,20 @@ test('MySQL lexical gate permits read-only SHOW/DESCRIBE and still rejects write
   assert.equal(checkSql('mysql', 'DESC orders'), 'DESC')
   assert.equal(checkSql('mysql', 'SELECT VERSION()'), 'SELECT')
   assert.equal(checkSql('mysql', 'SELECT * FROM shop.orders'), 'SELECT')
-  for (const sql of ['DROP DATABASE shop', 'CREATE DATABASE x', 'ALTER TABLE t ADD COLUMN x INT', 'DELETE FROM t', 'GRANT ALL ON *.* TO u', 'SET GLOBAL read_only = 0', 'INSERT INTO t VALUES (1)', 'TRUNCATE TABLE t']) {
-    assert.throws(() => checkSql('mysql', sql), (error) => error.code === 'SQL_NOT_READ_ONLY', sql)
+  for (const sql of ['DROP DATABASE shop', 'CREATE DATABASE x', 'ALTER TABLE t ADD COLUMN x INT', 'DELETE FROM t', 'GRANT ALL ON *.* TO u', 'INSERT INTO t VALUES (1)', 'TRUNCATE TABLE t', 'CREATE PROCEDURE p() BEGIN SELECT 1; INSERT INTO t VALUES (1); END']) {
+    assert.equal(checkSql('mysql', sql), sql.split(' ')[0], sql)
+  }
+  for (const sql of ['BEGIN', 'COMMIT', 'ROLLBACK', 'SAVEPOINT a', 'START TRANSACTION']) {
+    assert.throws(() => checkSql('mysql', sql), (error) => error.code === 'SQL_TRANSACTION_UNSUPPORTED', sql)
   }
   assert.throws(() => checkSql('mysql', 'SHOW DATABASES; DROP DATABASE shop'), (error) => error.code === 'SQL_MULTIPLE_STATEMENTS')
   assert.throws(() => checkSql('mysql', 'SHOW DATABASES; SELECT 1'), (error) => error.code === 'SQL_MULTIPLE_STATEMENTS')
-  // SQLite and PostgreSQL restrictions are unchanged; SQLite still has no SHOW.
-  assert.throws(() => checkSql('sqlite', 'SHOW DATABASES'), (error) => error.code === 'SQL_NOT_READ_ONLY')
-  assert.throws(() => checkSql('sqlite', 'DELETE FROM items'), (error) => error.code === 'SQL_NOT_READ_ONLY')
-  assert.throws(() => checkSql('postgres', 'DELETE FROM items'), (error) => error.code === 'SQL_NOT_READ_ONLY')
-  assert.throws(() => checkSql('postgres', 'SELECT pg_catalog.pg_read_file(\'/etc/passwd\')'), (error) => error.code === 'SQL_FORBIDDEN_FUNCTION')
+  // SQLite and PostgreSQL are write-capable shape checks as well.
+  assert.equal(checkSql('sqlite', 'DELETE FROM items'), 'DELETE')
+  assert.equal(checkSql('postgres', 'DELETE FROM items'), 'DELETE')
+  assert.equal(checkSql('postgres', 'SELECT pg_catalog.pg_read_file(\'/etc/passwd\')'), 'SELECT')
+  assert.throws(() => checkSql('sqlite', 'ATTACH DATABASE \'x.db\' AS x'), (error) => error.code === 'SQL_FORBIDDEN_STATEMENT')
+  assert.throws(() => checkSql('postgres', 'BEGIN'), (error) => error.code === 'SQL_TRANSACTION_UNSUPPORTED')
 })
 
 test('executor maps MySQL/PostgreSQL permission, auth, database and no-database errors', () => {
@@ -639,10 +647,10 @@ test('driver helpers: optional MySQL database, PostgreSQL fallback, deterministi
   await pgExplicitClient.end()
 
   // PostgreSQL query context: the selected schema is a safely quoted identifier
-  // for the transaction-local search_path, never raw SQL interpolation.
-  assert.equal(searchPathStatement('public'), 'SET LOCAL search_path TO "public"')
-  assert.equal(searchPathStatement('Odd "Schema" name'), 'SET LOCAL search_path TO "Odd ""Schema"" name"')
-  assert.equal(searchPathStatement('x"; DROP TABLE records; --'), 'SET LOCAL search_path TO "x""; DROP TABLE records; --"')
+  // for the session search_path, never raw SQL interpolation.
+  assert.equal(searchPathStatement('public'), 'SET search_path TO "public"')
+  assert.equal(searchPathStatement('Odd "Schema" name'), 'SET search_path TO "Odd ""Schema"" name"')
+  assert.equal(searchPathStatement('x"; DROP TABLE records; --'), 'SET search_path TO "x""; DROP TABLE records; --"')
   assert.throws(() => searchPathStatement(''), (error) => error.code === 'INVALID_IDENTIFIER')
   assert.throws(() => searchPathStatement('bad\u0000schema'), (error) => error.code === 'INVALID_IDENTIFIER')
 

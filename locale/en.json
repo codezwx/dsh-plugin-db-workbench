@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Database Workbench",
-    "description": "Browse read-only databases in registered DSH workspaces. Isolated SQLite, PostgreSQL and MySQL connections with an object tree, SQL editor, paged data and CSV export. Passwords stay in Host memory for this run and are never written to disk."
+    "description": "Browse and edit databases in registered DSH workspaces. Isolated SQLite, PostgreSQL and MySQL connections with read/write SQL (one autocommitted statement at a time), grouped tables/views/routines, context actions and DDL viewing. Passwords stay in Host memory for this run and are never written to disk."
   }
 }

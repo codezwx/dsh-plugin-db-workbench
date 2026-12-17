@@ -269,12 +269,13 @@ function metaOptions(items, kind, type, detail) {
       apply: formatIdentifier(name, kind, false),
       type,
       detail: typeof detail === 'function' ? detail(item) : detail,
+      boost: 30,
     })
   }
   return options
 }
 
-function keywordOptions(kind, prefix) {
+function keywordOptions(kind) {
   const { keywords, types, builtin } = dialectKeywords(kind)
   const options = []
   const seen = new Set()
@@ -283,14 +284,88 @@ function keywordOptions(kind, prefix) {
       const label = raw.toUpperCase()
       if (seen.has(label)) continue
       seen.add(label)
-      if (prefix && !label.toLowerCase().startsWith(prefix.toLowerCase())) continue
-      options.push({ label, apply: label, type, detail: type === 'keyword' ? 'keyword' : type })
+      options.push({ label, apply: label, type, detail: type === 'keyword' ? 'keyword' : type, boost: type === 'keyword' ? 0 : 2 })
     }
   }
   add(keywords, 'keyword')
   add(types, 'type')
   add(builtin, 'function')
   return options
+}
+
+/**
+ * DataGrip-style identifier matcher. Exact and prefix matches rank first;
+ * otherwise every typed character must appear in order, with bonuses for
+ * word/underscore/camel-case segment boundaries and consecutive runs. `sysu`
+ * therefore matches `sys_user`, `SU` matches `sysUser`, and case is ignored.
+ * Returns null when the query is not a subsequence of the label.
+ */
+export function completionMatchScore(label, query) {
+  const text = String(label)
+  const q = String(query || '')
+  if (!q) return 0
+  const lowerText = text.toLowerCase()
+  const lowerQuery = q.toLowerCase()
+  if (lowerText === lowerQuery) return 100000 + (text === q ? 100 : 0)
+  if (lowerText.startsWith(lowerQuery)) {
+    return 80000 + Math.round((lowerQuery.length / Math.max(1, lowerText.length)) * 1000)
+  }
+  const m = lowerQuery.length
+  const n = lowerText.length
+  if (m > n) return null
+  const boundary = new Array(n)
+  boundary[0] = true
+  for (let i = 1; i < n; i++) {
+    const prev = text[i - 1]
+    const current = text[i]
+    if (/[_\-.\s$/]/.test(prev)) boundary[i] = true
+    else if (/[a-z0-9]/.test(prev) && /[A-Z]/.test(current)) boundary[i] = true
+    else if (/[A-Z]/.test(prev) && /[A-Z]/.test(current) && i + 1 < n && /[a-z]/.test(text[i + 1])) boundary[i] = true
+    else boundary[i] = false
+  }
+  let previous = new Array(n).fill(-Infinity)
+  for (let i = 0; i < n; i++) {
+    if (lowerText[i] === lowerQuery[0]) previous[i] = 600 + (boundary[i] ? 320 : 0) - i * 2
+  }
+  for (let j = 1; j < m; j++) {
+    const current = new Array(n).fill(-Infinity)
+    let bestPrefix = -Infinity
+    let bestIndex = -1
+    for (let i = 0; i < n; i++) {
+      // `bestPrefix` tracks the best match strictly before i. Consecutive
+      // matches get a larger bonus than boundary-only jumps.
+      if (i > 0 && previous[i - 1] > -Infinity) {
+        const consecutive = previous[i - 1] + 240
+        if (consecutive > bestPrefix) { bestPrefix = consecutive; bestIndex = i - 1 }
+      }
+      if (lowerText[i] === lowerQuery[j]) {
+        let score = -Infinity
+        if (i > 0 && previous[i - 1] > -Infinity) score = previous[i - 1] + 240
+        if (bestPrefix > -Infinity) {
+          // Non-consecutive matches lose a little for every skipped character.
+          const skipped = i - bestIndex - 1
+          score = Math.max(score, bestPrefix - Math.min(120, skipped * 8))
+        }
+        if (score > -Infinity) current[i] = score + 180 + (boundary[i] ? 320 : 0)
+      }
+    }
+    previous = current
+  }
+  const best = Math.max(...previous)
+  return best > -Infinity ? best + 500 : null
+}
+
+function rankOptions(options, prefix) {
+  if (!prefix) return options.slice()
+  const scored = []
+  for (let index = 0; index < options.length; index++) {
+    const option = options[index]
+    const score = completionMatchScore(option.label, prefix)
+    if (score === null) continue
+    scored.push({ option, score: score + (option.boost || 0), index })
+  }
+  scored.sort((a, b) => b.score - a.score || String(a.option.label).length - String(b.option.label).length || a.index - b.index)
+  return scored.map((entry) => entry.option)
 }
 
 /**
@@ -330,7 +405,7 @@ export function createSqlCompletionSource(provider) {
     const sources = tableSources(statementTokens, kind, model)
     const keywordOnly = () => {
       if (afterDot) return null
-      const matches = keywordOptions(kind, prefix)
+      const matches = rankOptions(keywordOptions(kind), prefix)
       return matches.length > 0 ? { from, options: matches, filter: false } : null
     }
     const finish = (metadata, detail, extra = []) => {
@@ -340,7 +415,10 @@ export function createSqlCompletionSource(provider) {
         ...extra,
         ...(detail.keywords === false ? [] : keywordOnly()?.options || []),
       ]
-      const filtered = opts.filter((option) => !prefix || String(option.label).toLowerCase().startsWith(prefix.toLowerCase()))
+      // `filter:false` tells CodeMirror our source already ranked every
+      // candidate (no hidden prefix filter / stale validFor regex). Results
+      // without validFor are recomputed after each typed character.
+      const filtered = rankOptions(opts, prefix)
       if (filtered.length === 0) return null
       provider.clearError?.()
       return { from, options: filtered, filter: false }
@@ -400,6 +478,7 @@ export function createSqlCompletionSource(provider) {
                 apply: formatIdentifier(source.alias, kind, source.aliasQuoted) + '.' + formatIdentifier(column.name, kind, false),
                 type: 'property',
                 detail: (column.type || 'column') + ' · ' + source.alias,
+                boost: 24,
               })
             }
           }
@@ -738,4 +817,4 @@ export function createSqlEditor({
   }
 }
 
-export const __editorTest = Object.freeze({ tokenizeSql, statementTokensAt, tableSources, findOne, resolveAlias })
+export const __editorTest = Object.freeze({ tokenizeSql, statementTokensAt, tableSources, findOne, resolveAlias, completionMatchScore })

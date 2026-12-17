@@ -15,7 +15,7 @@ import { makeTemp, registryFor } from './helpers.js'
 test('public metadata, locales, bundle patch, icon and data-directory resolution', async () => {
   const pkg = JSON.parse(await readFile('package.json', 'utf8'))
   assert.equal(pkg.name, 'dsh-plugin-db-workbench')
-  assert.equal(pkg.version, '0.2.0-dev.1')
+  assert.equal(pkg.version, '0.2.0-dev.2')
   assert.equal(pkg.license, 'MIT')
   assert.equal(pkg.repository.url, 'git+https://github.com/codez-yydd/dsh-plugin-db-workbench.git')
   assert.equal(pkg.engines.dsh, '^0.3.0-rc.3')
@@ -97,11 +97,18 @@ test('connection normalization rejects path escapes, bad hosts and invalid TLS m
   assert.throws(() => normalizeConnectionInput({ kind: 'postgres', name: 'N', host: 'localhost', database: 'd', username: 'u', port: 70000 }), /port/)
 })
 
-test('dialect lexical gate covers multiple statements, dangerous functions, clauses and executable comments', () => {
+test('SQL shape gate allows writes and single-statement routine bodies; rejects transaction control, multi-statements and unsafe executable comments', () => {
   for (const dialect of ['sqlite', 'postgres', 'mysql']) {
-    for (const sql of ['DELETE FROM t', 'UPDATE t SET a=1', 'INSERT INTO t VALUES (1)', 'CREATE TABLE x(a)', 'DROP TABLE t', 'ATTACH DATABASE \'x\' AS x', 'PRAGMA table_info(t)', 'VACUUM', 'BEGIN', 'COMMIT', 'ROLLBACK', 'REINDEX', 'ANALYZE']) {
-      assert.throws(() => checkSql(dialect, sql), (error) => error instanceof WorkbenchError && error.code === 'SQL_NOT_READ_ONLY', `${dialect}: ${sql}`)
+    for (const sql of ['DELETE FROM t', 'UPDATE t SET a=1', 'INSERT INTO t VALUES (1)', 'CREATE TABLE x(a)', 'DROP TABLE t', 'PRAGMA table_info(t)', 'VACUUM', 'REINDEX', 'ANALYZE']) {
+      assert.equal(checkSql(dialect, sql), sql.split(' ')[0], `${dialect}: ${sql}`)
     }
+    for (const sql of [
+      'BEGIN', 'BEGIN TRANSACTION', 'COMMIT', 'ROLLBACK', 'SAVEPOINT a', 'RELEASE SAVEPOINT a',
+      'START TRANSACTION', 'END', 'ABORT', 'XA START \'x\'', 'SET TRANSACTION ISOLATION LEVEL SERIALIZABLE',
+    ]) {
+      assert.throws(() => checkSql(dialect, sql), (error) => error instanceof WorkbenchError && error.code === 'SQL_TRANSACTION_UNSUPPORTED', `${dialect}: ${sql}`)
+    }
+    assert.equal(checkSql(dialect, 'SET autocommit = 1'), 'SET')
     assert.throws(() => checkSql(dialect, 'SELECT 1; SELECT 2'), (error) => error.code === 'SQL_MULTIPLE_STATEMENTS')
     assert.throws(() => checkSql(dialect, 'SELECT 1;\n-- hidden\nDELETE FROM t'), (error) => error.code === 'SQL_MULTIPLE_STATEMENTS')
     assert.equal(checkSql(dialect, 'SELECT \'a;b\' AS s; -- trailing'), 'SELECT')
@@ -115,24 +122,32 @@ test('dialect lexical gate covers multiple statements, dangerous functions, clau
   assert.equal(checkSql('postgres', 'SELECT E\'a\\\'; SELECT 2\' AS x'), 'SELECT')
   assert.equal(checkSql('postgres', 'SELECT 1 /* outer /* inner ; */ still outer */'), 'SELECT')
   assert.equal(checkSql('postgres', 'SELECT "pg_catalog"."now"()'), 'SELECT')
-  for (const sql of [
-    'SELECT pg_catalog.pg_read_file(\'/etc/passwd\')',
-    'SELECT "pg_catalog"."pg_read_file"(\'/etc/passwd\')',
-    'SELECT "pg_catalog"."wr"', // harmless but confirms quoted parsing continues
-  ].slice(0, 2)) {
-    assert.throws(() => checkSql('postgres', sql), (error) => error.code === 'SQL_FORBIDDEN_FUNCTION', sql)
+  assert.equal(checkSql('postgres', 'CREATE FUNCTION f() RETURNS int LANGUAGE plpgsql AS $$ BEGIN RETURN 1; END; $$'), 'CREATE')
+  assert.equal(checkSql('postgres', 'CREATE FUNCTION f() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT CASE WHEN true THEN 1 ELSE 2 END; SELECT 2; END'), 'CREATE')
+  assert.throws(() => checkSql('postgres', 'PREPARE TRANSACTION \'x\''), (error) => error.code === 'SQL_TRANSACTION_UNSUPPORTED')
+  // MySQL routine/event/trigger bodies with semicolons are one CREATE statement, including nested CASE/END IF.
+  assert.equal(checkSql('mysql', 'CREATE PROCEDURE p(IN x INT) BEGIN DECLARE y INT DEFAULT 1; IF x > 0 THEN SET y = CASE WHEN x = 1 THEN 2 ELSE 3 END; END IF; INSERT INTO t VALUES (y); SELECT * FROM t; END'), 'CREATE')
+  assert.equal(checkSql('mysql', 'CREATE FUNCTION f(x INT) RETURNS INT DETERMINISTIC BEGIN RETURN x + 1; END'), 'CREATE')
+  assert.equal(checkSql('mysql', 'CREATE TRIGGER tr BEFORE INSERT ON t FOR EACH ROW BEGIN SET NEW.a = 1; END'), 'CREATE')
+  assert.equal(checkSql('mysql', 'CREATE EVENT e ON SCHEDULE EVERY 1 DAY DO BEGIN DELETE FROM t; END'), 'CREATE')
+  assert.throws(() => checkSql('mysql', 'CREATE PROCEDURE p() BEGIN SELECT 1;'), (error) => error.code === 'SQL_INVALID')
+  // SQLite trigger bodies are one statement; CASE expressions inside them do not close BEGIN early.
+  assert.equal(checkSql('sqlite', 'CREATE TRIGGER tr AFTER INSERT ON t BEGIN UPDATE t SET x = CASE WHEN new.x > 0 THEN 1 ELSE 0 END; INSERT INTO log VALUES (1); END'), 'CREATE')
+  assert.throws(() => checkSql('sqlite', 'CREATE TRIGGER tr AFTER INSERT ON t BEGIN SELECT 1; SELECT 2; END; SELECT 3'), (error) => error.code === 'SQL_MULTIPLE_STATEMENTS')
+  // SQLite file-boundary statements are refused by shape; ordinary PRAGMA/VACUUM/DDL are not.
+  for (const sql of ['ATTACH DATABASE \'x.db\' AS x', 'DETACH DATABASE main', 'VACUUM INTO \'x.db\'', 'VACUUM main INTO \'x.db\'']) {
+    assert.throws(() => checkSql('sqlite', sql), (error) => error.code === 'SQL_FORBIDDEN_STATEMENT', sql)
   }
-  for (const sql of ['SELECT "dblink"(\'x\')', 'SELECT lo_import(\'/etc/passwd\')', 'SELECT set_config(\'x\', \'y\', false)', 'SELECT nextval(\'s\')']) {
-    assert.throws(() => checkSql('postgres', sql), (error) => error.code === 'SQL_FORBIDDEN_FUNCTION', sql)
+  // Engine functions are no longer policy-blocked: DB privileges decide what executes.
+  for (const sql of ['SELECT pg_catalog.pg_read_file(\'/etc/passwd\')', 'SELECT pg_catalog.pg_read_file(\'/etc/passwd\')', 'SELECT "dblink"(\'x\')', 'SELECT lo_import(\'/etc/passwd\')', 'SELECT set_config(\'x\', \'y\', false)', 'SELECT nextval(\'s\')']) {
+    assert.equal(checkSql('postgres', sql), 'SELECT', sql)
   }
-  for (const sql of [
-    'SELECT LOAD_FILE(\'/etc/passwd\')', 'SELECT load_file (\'/etc/passwd\')',
-    'SELECT `load_file`(\'/etc/passwd\')', 'SELECT BENCHMARK(1000000, 1)', 'SELECT SLEEP(5)',
-    'SELECT * FROM t INTO OUTFILE \'/tmp/x\'', 'SELECT 1 INTO @x',
-  ]) {
-    assert.throws(() => checkSql('mysql', sql), (error) => ['SQL_FORBIDDEN_FUNCTION', 'SQL_FORBIDDEN_CLAUSE'].includes(error.code), sql)
+  for (const sql of ['SELECT LOAD_FILE(\'/etc/passwd\')', 'SELECT BENCHMARK(1000000, 1)', 'SELECT SLEEP(5)', 'SELECT * FROM t INTO OUTFILE \'/tmp/x\'']) {
+    assert.equal(checkSql('mysql', sql), 'SELECT', sql)
   }
   assert.throws(() => checkSql('mysql', 'SELECT /*!50000 1 */'), (error) => error.code === 'SQL_FORBIDDEN_COMMENT')
+  assert.throws(() => checkSql('mysql', 'SELECT /*M!100000 1 */'), (error) => error.code === 'SQL_FORBIDDEN_COMMENT')
+  assert.equal(checkSql('mysql', 'SELECT /*+ MAX_EXECUTION_TIME(1000) */ 1'), 'SELECT')
   assert.throws(() => checkSql('mysql', 'SELECT 1--comment without space; SELECT 2'), (error) => error.code === 'SQL_MULTIPLE_STATEMENTS')
   assert.equal(checkSql('mysql', 'SELECT 1 -- real comment\n;'), 'SELECT')
   assert.equal(checkSql('mysql', 'SELECT \'a\\\'b;c\' AS s'), 'SELECT')

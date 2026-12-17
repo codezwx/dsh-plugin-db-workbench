@@ -1,165 +1,140 @@
 # 数据库工作台 · DeepSeek Harness 插件
 
-在 DeepSeek Harness（DSH）中提供**只读查询**数据库工作台：按工作区注册 SQLite、PostgreSQL 和 MySQL 数据源，按需逐层浏览真实数据库对象，使用带语法高亮与数据库上下文补全的 SQL 编辑器运行单条只读查询，并在有界结果网格中分页、复制或导出。
+在 DeepSeek Harness（DSH）中提供数据库工作台：按工作区注册 SQLite、PostgreSQL 和 MySQL 数据源，按引擎懒加载真实的表、视图、物化视图、存储过程与函数，使用带语法高亮与上下文补全的 SQL 编辑器执行 **单条自动提交的读写 SQL**，并显示返回行、受影响行数或数据库错误。
 
 - GitHub：<https://github.com/codez-yydd/dsh-plugin-db-workbench>
 - npm：<https://www.npmjs.com/package/dsh-plugin-db-workbench>
-- 已发布基线：`0.1.0`（tag `v0.1.0`，MIT）。本仓库当前为**尚未发布的 `0.2.0-dev.1` 本地预览**，只做本地打包和隔离验证，不推送、不发布。
-- 只读是产品硬边界，不是可切换开关。请始终为数据库使用最小权限只读账号。
+- 已发布公开基线：`0.1.0`（tag `v0.1.0`，MIT）。本仓库当前是**待审查、尚未发布的 `0.2.0-dev.2` 本地预览**，只做本地打包、隔离验收与审查交付，不推送、不发布、不移动 tag、不安装到用户桌面 profile。
+- `0.2.0-dev.2` 已移除只读产品限制；仍使用最小权限数据库账号，所有写操作由用户显式在编辑器或生成的 SQL 中执行。
 
 ## 包与兼容性
 
 | 项 | 值 |
 | --- | --- |
 | 包名 / 插件 ID | `dsh-plugin-db-workbench` / `db-workbench` |
-| 当前本地版本 / 许可 | `0.2.0-dev.1` / MIT |
-| DSH | `^0.3.0-rc.3`（已在 `0.3.0-rc.3` 隔离 `web` profile 验证） |
-| Node | `>=24.10.0`；SQLite 使用内置 `node:sqlite`，无需原生编译 |
-| PostgreSQL 客户端 | `pg@8.23.1` + `pg-cursor@2.22.1` |
-| MySQL 客户端 | `mysql2@3.27.0` |
+| 当前预览 / 许可 | `0.2.0-dev.2` / MIT |
+| DSH | `^0.3.0-rc.3` |
+| Node | `>=24.10.0`；SQLite 使用内置 `node:sqlite` |
+| PostgreSQL 驱动 | `pg@8.23.1`、`pg-cursor@2.22.1` |
+| MySQL 驱动 | `mysql2@3.27.0` |
 | 浏览器编辑器 | CodeMirror 6 + Lezer SQL，离线打包进 `client.js` |
 
-DSH 桌面/CLI 的 Electron 内置 Node 满足要求。普通 PATH 中的 Node 20 可执行语法检查、Node 20 静态检查和纯函数测试，但不能加载 `node:sqlite` 运行完整后端测试。
+普通 PATH 中的 Node 20 可执行语法检查与纯静态检查；完整后端和真实 SQLite 需要 Node 24（如 DSH Electron 的 `ELECTRON_RUN_AS_NODE=1`）。
 
 ## 安装与本地打包
 
-### 已发布基线（npm）
+公开 npm 上的已发布版本仍是 `0.1.0`，不包含以下新能力：
 
 ```powershell
 dsh plugin --profile <实际 profile> add dsh-plugin-db-workbench
 ```
 
-这条命令安装 npm 上**已发布的 `0.1.0`**，不包含本 README 所述的右侧栏、服务器级数据源、延迟目录和 CodeMirror 编辑器新功能。
-
-### 当前本地预览包（不发布）
+预览包（本地打包，不发布）：
 
 ```powershell
 npm run build:client
 npm pack
-# 产物：dsh-plugin-db-workbench-0.2.0-dev.1.tgz
+# 当前产物：dsh-plugin-db-workbench-0.2.0-dev.2.tgz
 ```
 
-安装到独立测试 profile，不要覆盖生产 profile：
+安装到**独立测试 profile**，不要覆盖生产/桌面 profile：
 
 ```powershell
 $env:DSH_HOME = 'D:\temp\db-workbench-dsh-home'
 $env:DSH_PROFILE = 'web'
 $env:DSH_PROFILE_DIR = "$env:DSH_HOME\profiles\web"
-# 使用你的 DSH 安装的 lib/bin.js；本机隔离验证使用 DSH Electron 可执行文件并设 ELECTRON_RUN_AS_NODE=1。
-dsh plugin --profile web add D:\path\to\dsh-plugin-db-workbench-0.2.0-dev.1.tgz
+# dsh 为你的 DSH 安装入口；本机隔离验收使用 DSH Electron 可执行文件 + ELECTRON_RUN_AS_NODE=1。
+dsh plugin --profile web add D:\path\to\dsh-plugin-db-workbench-0.2.0-dev.2.tgz
 dsh --profile web --host 127.0.0.1 --port 51731 --no-open
 ```
 
-> 若从本仓库启动隔离进程，请同时显式设置 `DSH_HOME`、`DSH_PROFILE` 和 `DSH_PROFILE_DIR`。宿主进程可能已继承桌面 profile 的 `DSH_PROFILE_DIR`；仅改 `DSH_HOME` 而留下该变量会把测试连接写入真实 profile。Host 保存位置优先级：`DSH_PROFILE_DIR/plugin-data/dsh-plugin-db-workbench/connections.json`，其次 `DSH_HOME/profiles/<DSH_PROFILE|web>/plugin-data/...`，最后 `~/.dsh/plugin-data/...`。
+> 启动隔离 DSH 时必须同时显式覆盖 `DSH_HOME`、`DSH_PROFILE` 和 `DSH_PROFILE_DIR`。宿主进程可能继承桌面 profile 的 `DSH_PROFILE_DIR`；仅改 `DSH_HOME` 而保留继承值会把连接元数据写到桌面 profile。Host 保存位置优先级：`DSH_PROFILE_DIR/plugin-data/dsh-plugin-db-workbench/connections.json`，其次 `DSH_HOME/profiles/<DSH_PROFILE|web>/plugin-data/...`，最后 `~/.dsh/plugin-data/...`。
 
-可从本地 tarball 安装；首次安装时数据库驱动依赖（`pg`、`pg-cursor`、`mysql2`）仍可能需要 npm 网络或已有缓存。浏览器编辑器运行时无需 CDN，只读取包内预构建 `client.js` 和随包分发的 `THIRD_PARTY_NOTICES.md`。
+可从本地 tarball 安装；首次安装数据库驱动依赖仍可能需要 npm 网络或已有缓存。浏览器编辑器运行时无需 CDN，只读取包内预构建 `client.js` 和随包分发的 `THIRD_PARTY_NOTICES.md`。
 
 ## 原生入口与共享状态
 
-插件只注册正式的 DSH 扩展点，不猜测 DOM，也不在旧「新会话」按钮旁注入快捷按钮。
-
 1. **左侧导航 + 主面板**：`sidebar.panellist` 的「数据库工作台」（order 21）打开 `main` 的 keyed `db-workbench` 面板，可独立于右侧栏使用。
-2. **官方右侧边栏**：通过 `sidebarRightTabs` 注册 `dsh-plugin-db-workbench/rightbar`（kind `db-workbench`，`priority: 'extension'`，`multiple: false`）及 guide 卡片（order 40），并通过正式槽位 `sidebar.right.pane.tab` 渲染主体。先打开 DSH 原生右侧边栏，在「开始」引导页点击「数据库工作台 / 在当前会话右侧只读查看数据库结构并运行 SQL」卡片即可；替换的是右栏引导页，中央会话保持不变。
+2. **官方右侧边栏**：通过 `sidebarRightTabs` 注册 `dsh-plugin-db-workbench/rightbar`（kind `db-workbench`、`priority: 'extension'`、`multiple: false`）和 order 40 的 guide 卡片，再通过正式槽位 `sidebar.right.pane.tab` 渲染主体。打开 DSH 原生右侧边栏，在「开始」引导页点击「数据库工作台」卡片即可；替换的是右栏引导页，中央会话保持不变。旧 `sidebar.session.action` HOC 与新会话旁快捷按钮已移除，不会复活。
 
-右侧栏是**按会话**的原生表面，没有会话上下文时不要假设存在独立入口；左侧导航与主面板仍可用。`sidebarRightTabs` 通过 Cordis 4.2 的 `ctx.inject(['sidebarRightTabs'], ...)` 延迟接入；缺少右侧服务的自定义壳不会因此失去左侧入口。`package.json` 的 `dsh.client.inject` 声明了官方 `@deepseek-ai/dsh-client-ui-sidebar-right` 模块依赖。
+右侧栏是按会话提供的原生表面，没有会话上下文时不要假设有独立入口；左侧与主面板仍可用。`sidebarRightTabs` 通过 `ctx.inject(['sidebarRightTabs'], ...)` 延迟接入，缺少右侧服务的自定义壳仍保留左侧入口。
 
-左右同屏时两个 pane 观察同一份连接选择、活动数据库/schema、SQL 草稿、加载/错误状态与结果。请求由共享模块级管理器按资源键拥有（非每个 React 组件各一套），取消按实例引用计数：任何 pane 卸载时只有在最后一个 pane 离开才中止在途请求；另一个 pane 继续显示结果或取消后的稳定状态。切换工作区会中止旧请求并清掉旧工作区的元数据缓存；草稿/结果留在内存中，切回时按新连接重新按需加载结构。
+左右 pane 共享连接、活动对象、控制台列表、草稿、结果与错误；取消按引用计数，只有最后一个 pane 卸载才中止在途请求。按连接/库/schema/对象身份分键的元数据缓存和请求状态不共用错键。
 
-## 典型使用
+## 连接与上下文
 
-1. 选择工作区。连接元数据按工作区隔离；不同工作区不能复用连接 ID 或密码。
-2. 「新增数据源」并选择引擎。SQLite 填相对工作区路径；PostgreSQL / MySQL 填服务器级连接信息。可先「测试连接」，成功后再保存。
-3. 展开连接根节点：
-   - **SQLite**：一次性读取 `main` schema 的表/视图/列（旧版行为，返回 `truncated` 标记）。
-   - **MySQL**：连接根 → 可见数据库（搜索 + 每页 40 个分页）→ 展开/选择数据库加载表与视图 → 展开表加载列。
-   - **PostgreSQL**：连接根 → 可见数据库 → 展开/选择数据库加载可见 schema → 选择/展开 schema 加载表与视图 → 展开表加载列。
-   每层只发所需的只读元数据请求；加载失败显示映射后的权限/不可用错误并可重试；任一上限触发时显示「已截断」提示，不静默漏数据。
-4. 点击数据库名称设活动数据库；PostgreSQL 再点击 schema 名称设活动 schema。点击表/视图在结果面板打开分页表数据，并同步该表所属上下文。子页大小默认 50 行，下一页按实际返回行数推进 offset。
-5. 在只读 SQL 编辑器中输入查询，按 `Ctrl/Cmd+Enter` 运行；有选区时快捷键和「运行选中」只执行选区，「运行全部」执行整个草稿。编辑器顶部同时显示连接摘要与明确的数据库/schema 上下文。运行中禁用运行操作，但草稿仍可编辑；清空只清该连接草稿。
-6. 结果面板显示行数、列数、NULL 数、耗时与分页；可复制 TSV 或导出当前已交付页为 CSV。错误只显示裁剪/脱敏后的安全消息。
+- **MySQL**：服务器级连接；「初始数据库（可选）」留空时不保存 `database` 键。根节点先列有权限的可见数据库（过滤系统库，最多 5000 + `truncated`）。未选活动库时查询为真正无库模式：不发送默认库，可执行 `SELECT VERSION()`、`SHOW`、全限定 `db.table` 或 `CREATE DATABASE`（若账号有权限）；未限定表由服务器报 `DB_NO_DATABASE_SELECTED`。改初始库不会清同身份密码；凭据作用域仍是 `[kind, host, port, username, sslMode]`。
+- **PostgreSQL**：一个连接对应服务器地址和可编辑的引导数据库，默认 `postgres`。可见数据库来自 `pg_database` + `has_database_privilege`（最多 5000 + `truncated`），可见 schema 来自 `pg_namespace` 权限过滤（最多 500 + `truncated`）。每个查询短连接，安全加双引号执行 session-scoped `SET search_path TO "<schema>"` 后执行单条语句，因此未限定对象命中用户选中的 schema。不模拟跨库查询。
+- **SQLite**：只能打开所选工作区内的已存在相对路径普通文件，拒绝绝对路径、盘符、UNC、`..`、空段和越界链接/真实路径。读写版保留工作区文件边界，继续禁用扩展加载、`ATTACH`/`DETACH`、`VACUUM INTO`。
+- 密码只在 Host 进程私有内存并经隔离 worker 私有操作传递，不写入 `connections.json`、日志、URL、argv 或子进程环境；API 只返回 `hasPassword`。重启 Host 需重新输入。Host 写入仍使用严格白名单、上限和原子落盘。
 
-### SQL 编辑器与补全
+## 分组对象树与刷新
 
-- `src/editor.js` 使用 CodeMirror 6 + `@codemirror/lang-sql`，`npm run build:client` 用 esbuild 离线编入 `client.js`；主题只用 DSH 变量与 `color-mix` 派生色，按 SQLite / PostgreSQL / MySQL 方言高亮关键字、类型、字符串、数字、注释等。
-- 原生候选弹窗：`Ctrl/⌘+Space` 显式触发，键入及点号后自动触发；`↑/↓` 选择，`Enter` 或 `Tab` 确认，`Escape` 关闭。`interactionDelay: 0` 使快速确认也生效。
-- 补全源自**当前工作区、已注册连接、当前活动库/schema 的真实缓存或按需读取的元数据**，不硬编码业务表，也不跨库猜测：
-  - 无前缀表达式可提示方言关键字/类型/函数，以及当前语句引用表的唯一列和 `alias.column`；
-  - `FROM`/`JOIN` 后可提示当前活动库（MySQL）或当前 schema（PG）的表/视图；
-  - MySQL `db.` → 该库表/视图，`db.table.` → 该表列；`table.` / `alias.` 使用当前语句完整文本中的显式别名或默认别名，支持别名声明位于光标之后或下一行；无 `FROM` 的 `table.` 只在明确活动库内查真实表；
-  - PostgreSQL `schema.` → 该 schema 表/视图，`schema.table.` → 该表列；单段限定名按别名/当前 schema 真实表/可见 schema 解析，不把数据库名当作跨库限定符；
-  - SQLite `main.` → 当前表/视图，`main.table.` 或表别名 → 列；
-  - 支持反引号、双引号、方括号和 `_` 开头的标识符；必要时补全插入会为该方言安全加引号（MySQL 反引号，PG/SQLite 双引号）。
-- 别名/限定名解析覆盖 `--`、`#`、块注释、字符串与分号语句边界。补全不是完整 SQL 语义分析器：复杂子查询、CTE、逗号连接列表或同名歧义不强行猜测，无法唯一解析时宁可不返回错误候选。
-- 补全触发的未缓存对象/列按需请求并写回缓存；失败在树或编辑器下方以可访问的提示显示。切换工作区/连接/活动库/schema 或 CodeMirror 中止上下文后，迟到的成功或错误响应都被丢弃，不会把旧库候选插入或把旧错误显示给新库。
+- **SQLite**：读取 `main` 的真实表/视图与列，不伪造存储过程、函数或 schema。目录元数据使用受控 `table_xinfo`。
+- **MySQL**：库 → `表 (n)` / `视图 (n)` / `存储过程与函数 (n)`。对象来自当前库的 `information_schema.tables`（表/视图上限 2000 + `truncated`）；例程来自 `information_schema.routines`，区分 `FUNCTION` / `PROCEDURE`。表与视图共享同一套身份键和加载路径，但视图有独立图标/分组与 DDL 菜单。
+- **PostgreSQL**：库 → schema → 表/视图/物化视图/外部表/例程分组。表、分区表、普通视图、物化视图 (`m`)、外部表 (`f`) 与例程分开映射；函数与存储过程来自 `pg_proc`，每个重载是独立条目，以 OID 作为 `identity`，显示 `name(pg_get_function_identity_arguments(oid))` 真实签名与返回类型/语言，权限过滤后最多显式截断。
+- 列元数据按需读取，最多 512 列 + `truncated`；大表/多库不会在打开时整库扫描或预取全部列。数据库列表客户端每页 40、搜索、上一页/下一页与总数摘要。
+- 对象行的展开箭头/点击数据/右键「打开结构」都会走同一套按 `[连接, 数据库, schema, 表]` 缓存的列加载。**左键点击表或视图首次即启动实际 columns 请求**，同时去重；不再存在“把已展开但无缓存当 loading、只有重试才发请求”的卡住路径。错误显示明确错误与重试；迟到旧请求带 token 校验，不能覆盖新选对象/连接/schema 的 loading/结果。
+- 右键刷新分层失效：数据源刷新清该连接目录并重新加载；库刷新清数据库下 schema/对象/列缓存并重读当前展开项；schema 刷新清该 schema 对象和列并重读展开项；表/视图刷新只清该对象列并重新请求。其他作用域缓存不被误用。
+- 视图/例程默认不伪装成表：表/物化视图可打开数据；例程留空组外不显示 SQLite 假例程。表/视图/例程定义由独立 `definition` API 获取，失败映射权限/不存在错误。
 
-## 服务器级连接与元数据
+## 编辑器、补全与多控制台
 
-### MySQL
+- CodeMirror 6 + Lezer SQL 按方言高亮关键字、类型、字符串、数字、注释等；主题只使用 DSH 变量与颜色混合。
+- 候选匹配为 DataGrip 式排序：大小写无关；精确匹配 > 前缀匹配 > 按顺序的子序列匹配。子序列对下划线/连字符/点/空白分段、驼峰/缩写边界和连续输入赋更高分，所以 `sysu` 能在 `sys_user` 上命中，`SYSU`、`su`、`sysUser` 同样有效，`sync_user` 等普通乱序/较弱命中排在真实前缀/分段命中之后。元数据候选相对关键字有优先权重，真实 `FROM`/点号上下文仍以当前范围表/列为主。
+- **过滤/缓存关键点**：源的 `options` 是已经过完整排序的；每个选项 `filter:false`，且不返回 `validFor`，所以 CodeMirror 不会再用内置前缀过滤二次压掉 `sys_user`，也不会拿前一个输入的缓存候选集合当作后续输入有效结果；逐键输入会重新计算。前端在全量已返回对象/列上排序后才交给 CodeMirror，不在排序前 `slice`；后端自身仍有明确的元数据上限和 `truncated`。
+- 补全读取**当前完整语句**（含光标后的 `FROM`/`JOIN`/别名）和精确限定符，支持 `db.`、`schema.`、`schema.table.`、`table.`、`alias.` 的懒加载，不跨库猜测同名表。支持反引号/双引号/方括号和 `_`/`$` 等标识符；接受补全按方言安全引用并只替换前缀部分。`↑/↓` 选择、`Enter`/`Tab` 确认、`Escape` 关闭、`Ctrl/⌘+Space` 显式触发；`interactionDelay: 0` 避免快速确认被默认交互间隔吞掉。
+- 新开控制台/空缓存时，`FROM ...`、`db.`、`schema.`、`alias.` 和列补全仍通过 provider 的 ensure API 请求当前上下文元数据；失败显示可访问错误并回退关键字。切换工作区/连接/库/schema 或补全请求 aborted 后迟到错误/候选不显示给新上下文。
+- **多个查询控制台**：每个连接可保留多个命名的内存页签（含打开的 `.sql` 文件名），编辑器上方可点击切换；每页独立草稿，并锁定其数据源和数据库/schema。右键数据源/库/schema/对象的新建控制台会绑定该目标；切换页签恢复该页目标，执行时使用该页锁定上下文而不是别页或另一库的同名表。现有草稿控制台不会因为左键点表/视图看数据而被静默改目标：只有显式选择数据库/schema、新建绑定控制台或切换页签才改变执行目标。
+- **SQL 文件入口**：右键数据源/库/schema/例程可「打开 SQL 文件…」，通过浏览器本地文件选择读入文字并新建控制台，标题为文件名；绑定右键对象所属目标并在执行区提示「文件名 · 连接 · 目标」，避免多库下误写。导出当前页签通过浏览器下载 `.sql` 文件。当前不假装原地回写或云端文件系统；未选择到有效目标时不会后台自动执行任何文件 SQL。
 
-- 一个注册连接对应一个服务器地址（kind/host/port/username/TLS），`database` 是**可选的「初始数据库」**。留空时保存记录不包含 `database` 键，不会发送空串或假默认库；`0.1.0` 已保存的 `database` 值继续兼容，并作为初始活动库。
-- 测试连接/列出可见库使用只读会话；`databases` 操作始终用无默认库的连接执行 `SHOW DATABASES` 并过滤系统库，即使旧记录的初始库已删除或权限变窄，也仍能发现该账号可见的实例数据库。
-- SQL 控制台在未选择活动库时处于**真正无库模式**：不发送 `database`，因此 `SELECT VERSION()`、`SHOW DATABASES`、`SELECT * FROM db.table` 等全限定只读查询可直接运行；未限定表由 MySQL 返回原生错误并映射为 `DB_NO_DATABASE_SELECTED`。不需要为能跑 SQL 而随便选库。
-- 选中活动库后，`tableData` 与 `query` 将该库作为连接目标；MySQL 语法仍允许在 SQL 里显式写其他有权限的 `db.table`。表数据/查询兼容旧调用：未传 `database` 时表数据使用 `schema` 作为数据库名，显式 `database` 与 `schema` 不一致会被拒绝。
-- 元数据只查所选库：`information_schema.tables` 按 `TABLE_SCHEMA=?` 取表/视图（上限 2000 + `truncated`），`information_schema.columns` 按库/表参数取列（上限 512）；可见数据库上限 5000，超限显式 `truncated`。不扫描整实例列。
-- 每次操作使用独立只读连接、`SET SESSION TRANSACTION READ ONLY`、`START TRANSACTION READ ONLY`、`@@transaction_read_only=1` 校验及会话 `max_execution_time`；`multipleStatements: false`。MySQL 内部 `1044/1142/1143/1227` 权限、认证、TLS、无库/库不存在等错误映射为稳定 UI 错误码。
-- `SHOW` / `DESCRIBE` 只读语句由方言门控允许；写入、DDL、多语句等拒绝。
+## 右键操作与实际保留范围
 
-### PostgreSQL
+右键菜单是自写 DSH 主题样式，支持键盘 `↑/↓/Home/End/Escape`，按实际对象生成，仅渲染已实现动作；没有占位菜单。打开时按实际渲染高度夹紧到可视区域，底部空间不足会向上翻转，超长菜单在自身滚动容器内滚动。
 
-- 一个注册连接对应一个服务器地址与一个可编辑的**引导数据库**，默认 `postgres`（不假设所有服务器都有 `postgres`，可改成实际可连接的维护库）。旧记录的 `database` 保留为引导库。
-- 引导库只用于连接并列出有 `CONNECT` 权限、允许连接且非模板的数据库（`pg_database` + `has_database_privilege`，按名排序，上限 5000 + `truncated`）。选择活动库后后续 schema/对象/列/表数据/查询都在该库的新 worker 连接中执行。
-- **单数据库语义**：不模拟跨库查询。`schemas` 查当前库中有 `USAGE` 的可见 schema（过滤系统 schema，上限 500 + `truncated`）；`objects` 按选定 schema 查可读表/视图等 relation（上限 2000 + `truncated`）；`columns` 按库/schema/表取列（上限 512 + `truncated`）。每层参数化、不整库扫描。
-- SQL 上下文明确显示 `database.schema`。PostgreSQL 查询 API 除了活动 `database` 还接受所选 `schema`；只读事务内先对经过校验的标识符安全加双引号执行 `SET LOCAL search_path TO "<schema>"`，再执行 SQL，所以补全出的未限定 `SELECT * FROM records` 与用户选择 schema 一致，不会误读同库 `public` 同名表。不拼接未引用的输入。
-- 每次独立 `pg.Client`；密码异步回调显式提供，避免 `pg` 读取 `PGPASSWORD`/`pgpass`；只读 `BEGIN TRANSACTION READ ONLY`、local `statement_timeout`/`lock_timeout`/`idle_in_transaction_session_timeout`，核对 `transaction_read_only`，游标限量，finally 回滚关闭。
+- **数据源**：新建查询控制台、打开 SQL 文件、导出当前控制台、复制连接摘要、刷新数据源、编辑/删除连接元数据；SQLite 数据源另有新建表/视图 SQL 模板。
+- **库 / schema**：新建绑定目标控制台、打开目标绑定的 SQL 文件、设为活动库（MySQL 无库模式可用）或活动 schema、刷新对应范围、复制名称；schema 另有 `CREATE SCHEMA` 模板（PG）；MySQL 库与 PG schema 有新建表、新建视图 SQL 模板。
+- **表/物化/外部表/视图**：新建控制台、打开数据、打开结构（展开并懒加载列）、查看 DDL/定义、复制 DDL、复制 SQL 方言安全引用后的限定名、生成 `SELECT ... LIMIT 100` 模板；普通表可生成 `ALTER TABLE ... ADD COLUMN` 与 `DROP TABLE` 模板；普通视图在 PG/MySQL 可生成 `CREATE OR REPLACE VIEW` 模板与 `DROP VIEW`；物化视图只生成正确的 `DROP MATERIALIZED VIEW`；**外部表 (`foreign_table`) 不渲染会误导的 ALTER/DROP 普通表模板**，仅保留数据/结构（可用时）/复制/查询等已实现项；定义项在后端不支持或权限不足时返回明确错误而非伪装成功。刷新列只重读该对象。
+- **例程**：新建控制台、打开绑定目标 SQL 文件、查看 DDL/定义（PG `pg_get_functiondef` 按 OID，MySQL `SHOW CREATE PROCEDURE/FUNCTION`）、复制 DDL、复制限定名/签名、生成正确 `DROP FUNCTION/PROCEDURE`（PG 带准确的 identity 参数列表）；调用模板只在后端提供带括号的真实签名时渲染（PG 重载/参数数量准确），MySQL 当前例程元数据未取参数签名，因此**不渲染伪空参数 CALL/SELECT 模板**。MySQL 例程树标签仍可浏览定义与删除模板。
+- **仅生成的修改/删除 SQL 不会自动执行**：它们写入与目标绑定的新控制台草稿，必须由用户审阅并显式 `Ctrl/⌘+Enter`/运行；不改写原对象、不隐式执行 DDL。所有对象真正执行写操作都发生在用户显式运行 SQL 后。
+- **未实现、不声称的范围**：不做 DataGrip 等价；没有数据导入向导、批量导出多对象、结果/结构比较、ER 图、执行计划可视化诊断、触发器/索引/外键/序列独立分组浏览器、对象重命名向导、内联表数据编辑或保存确认弹窗。复制/导出仍仅当前已交付结果页 TSV/CSV；SSH 隧道/代理/自定义 CA 表单未加。高级项目未渲染，不作为占位。
 
-### SQLite
+## 读写执行语义、安全边界与已知限制
 
-- `sqlitePath` 只能是所选工作区内已存在的相对普通文件；拒绝绝对路径、盘符、UNC、`..`、空段和越界符号链接/真实路径。
-- 每次操作独立短生命周期子进程以 `readOnly: true, allowExtension: false` 打开，`PRAGMA query_only=ON; trusted_schema=OFF` 后安装 authorizer；仅允许只读 SELECT/CTE、白名单函数和 `main` 读取；目录元数据用受控 `table_xinfo`，用户 SQL 不继承该权限。
-- 仍为一个连接一个工作区文件，直接浏览 `main`；`catalog` 保持旧版完整树结构，条目/列超上限时带 `truncated`。
-
-### TLS 与密码作用域
-
-- TLS 仅 `verify-full`（默认）和 `disable`；不提供不校验证书的 `require`。`disable` 明文只用于明确信任的本机/隔离测试网络；MySQL `caching_sha2_password` 在无 TLS 时不会自动取未受信 RSA 公钥，测试等隔离 fixture 若使用旧认证插件只是该 fixture 的显式设置，不是产品安全建议。生产应启用 `verify-full` 并配置受信证书。
-- 密码只存在 Host 进程私有内存，不写入 `connections.json`、日志、URL、argv 或子进程环境；仅在隔离 worker 的私有 `operation.secrets` 中传递，驱动 target 不含密码。API 只返回 `hasPassword` 布尔值；Host 重启需重新输入。
-- **凭据作用域为 `[kind, host, port, username, sslMode]`，不包含 `database`**：只改初始库/引导库或切换活动库不会清空也不失去已保存的同身份密码；改主机、端口、用户名、TLS 或引擎才会清旧/要求重新绑定密码。UI 的 `sameCredentialScope` 同步此规则。
-- `connections.json` 严格白名单与版本校验；原子临时文件 + `fsync` + `rename`。每工作区上限 100 条，读写共享全局上限 500 条；满额写入在覆盖旧文件前返回 `CONNECTION_LIMIT`，损坏存储返回 `STORAGE_*` 而非半加载。
-
-## 只读边界、预算与安全
-
-- **只读边界**：SQLite authorizer 双层防御；PostgreSQL/MySQL 只读会话/事务 + 独立保守词法门控拒绝多语句、写入、DDL、事务控制、危险函数及 MySQL 可执行注释。UI 徽标明确为「只读查询」。
-- 词法门控不是完整 SQL 语义分析器，可能拒绝部分合法但命中禁词的只读查询；安全仍主要依赖数据库只读事务/权限和 SQLite authorizer。不要用管理员或可写账号替代最小权限。
-- 每次数据库操作由 Host 启动独立 Node worker；查询/表数据/目录 10 秒、测试连接 6 秒级操作预算，超时或全部 pane 取消时发送 `SIGKILL` 并等待退出。worker 环境过滤 `PG*`、`MYSQL*`、`NODE_OPTIONS`、`NODE_PATH`。
-- 请求体上限 256 KiB，响应硬上限 5 MiB，worker IPC 上限 5 MiB；SQL 文本最多 100,000 字节、单结果最多 512 列/32768 字符每格/约 4 MiB 字节预算；UI 查询默认最多 500 行、表数据每页默认 50 行（可调但受 API 上限约束）。超限有明确标志/提示，不把截断当完整结果。
-- `NULL`、空串、布尔、数字、二进制预览、JSON 文本、超安全整数 `bigint` 均安全显示；导出/复制对字符串与布尔的首字符 `= + - @ Tab CR` 加前导单引号防电子表格公式注入，真实数字不加前缀。
-- TSV 复制把制表符与 CR/LF 换行替换为空格避免跨列跨行；CSV 为 UTF-8 BOM + RFC 4180 引用 + CRLF + 公式防护。复制/导出只处理本次已交付结果，不发额外查询。
-- 本插件不注入危险 HTML；自写 UI 只用 React 文本/属性与主题变量。CodeMirror/Lezer 为第三方 MIT 代码，不经 innerHTML 插入数据库内容。
+- **所有用户 SQL 显式运行、单语句、各自自动提交**。Host 的 SQL 预处理仅做语句形态与 SQLite 文件边界校验，不再按只读关键字/函数白名单拒绝 DML/DDL；允许 INSERT/UPDATE/DELETE/TRUNCATE、合法 DDL、CALL/SHOW/EXPLAIN、SQLite PRAGMA/事务外普通语句、例程调用等，实际对象授权由数据库服务器判定。每个 API 请求一条语句；显式顶层 `BEGIN/COMMIT/ROLLBACK/SAVEPOINT` 等事务控制当前不开放（`SQL_TRANSACTION_UNSUPPORTED`），多语句拒绝；但 MySQL `CREATE PROCEDURE/FUNCTION/TRIGGER/EVENT ... BEGIN ...; END`、PostgreSQL dollar-quoted 函数体和 SQLite `CREATE TRIGGER ... BEGIN ...; END` 的内部的分号是单条语句的一部分，必须保持可用。
+- **MySQL**：每次独立短连接显式 `SET SESSION autocommit=1`（即使 server global autocommit=0 也真实持久化），移除 `SET TRANSACTION READ ONLY`/`START TRANSACTION READ ONLY`/只读会话检查；`multipleStatements:false`，完整例程体作为单条 query 发送。`ResultSetHeader` 只用于计数/`insertId`/命令，绝不塞进行格；`CALL` 多结果集持续 drain 到 END，保留有限行、汇总所有写入计数与结果集数量，尾部写入不会因 UI 行上限提前截断。保留会话 `max_execution_time` 与 TLS 严格模式。
+- **PostgreSQL**：每次新 `pg.Client`，不开启只读事务/不用回滚伪造成功；单条 autocommit 允许 DML/DDL 如 `CREATE DATABASE`（发在事务外）。选中 schema 时先安全引用 `SET search_path` session-scoped；保留 `statement_timeout`/`lock_timeout`。`SELECT`/`INSERT ... RETURNING` 等使用可流式消费的扩展协议并**始终 drain 到命令完成**（即使返回行超过显示上限），仅保留有限行，完成后才报告成功；标准 Result 的 `command`/`rowCount` 用于受影响行。权限/constraint/语法错误按数据库错误映射，不误报成功。
+- **SQLite**：以读写模式打开配置工作区文件，启用外键约束（`foreign_keys=ON`），不使用 `readOnly`/`query_only`；仍 `allowExtension:false`、authorizer/形态拦截 `ATTACH`/`DETACH`/`VACUUM INTO`，文件工具函数不可用。允许对配置库执行 DML/DDL/触发器/PRAGMA/VACUUM/REINDEX/ANALYZE；`RETURNING` 写入迭代到底再取实际 `changes`，错误（如外键违反、约束）不返回成功，写入不自动重试。预编译后的实际消耗 SQL 还检查尾部只允许空白/注释，避免静默忽略尾部额外语句。
+- **取消/超时/失败**：写语句绝不自动重试；超时或取消由终止隔离 worker 实现。如果写已经发送，取消或超时可能已经提交，UI 明确提示「可能已提交，请刷新数据或查询确认最终状态」并保留/显示相应错误；不把旧结果当新写成功。有查询正在运行时，点表/视图仍展开列，但结果区暂不替换，避免静默 abort 同连接执行中的写；切数据库/schema 树操作也不会隐式取消同连接在途查询。连接切换保留原连接后台请求状态，不让点选动作自动取消已发出的写。显式「取消执行」只作用于当前查询 loading。
+- **执行结果 UI 状态**：顶栏不再显示只读徽标/说明，只读相关文案和旧错误映射从字典移除。写成功只在真正成功响应后显示；无结果集时显示命令与受影响行（DML/合理计数），失败/取消/超时不显示成功。结果/导出仍受原行数、字节、列数安全上限约束。
+- **预算**：多语句与事务控制之外仍保留请求体/响应体/IPC 字节上限、SQL 100,000 bytes、最多 512 列、单元格 32768 字符、约 4 MiB 字节预算；UI 查询默认最多 500 行、表数据每页 50 行。超限有明确标记。
+- **TLS 不变**：PostgreSQL/MySQL 仍是 `verify-full`（默认严格校验证书/主机名）或显式 `disable`；未新增 `require`、未放宽证书校验。MySQL 无 TLS 时不自动取不受信 RSA 公钥，隔离 fixture 的 `mysql_native_password` 仅是该临时环境显式配置，不是生产安全建议。
+- 结果值 `NULL`/空串/布尔/数字/JSON 文本/超危险整数表示、TSV/CSV 公式注入防护与安全导出保留；不注入数据库内容到 HTML。完整原始驱动类型/所有厂商扩展类型仍可能以安全文本/数字表示，不是无损二进制传输。
 
 ## 构建、缓存与限制
 
-- 源码在 `src/client.js`、`src/editor.js`；`npm run build:client` 用 esbuild 生成仓库根 `client.js`（IIFE，`window.__ModuleLoader__.load`，React 通过宿主 `hostRequire('react')` 保持外部化，避免双 React）。`scripts/build-client.mjs` 读取 esbuild metafile 枚举真正编入浏览器产物的 14 个第三方包，收集各自 `package.json`/`LICENSE` 并生成 `THIRD_PARTY_NOTICES.md`，随 npm 包分发。`devDependencies` 与锁文件锁定版本；发布/运行时不需要 devDependencies 或构建脚本。
-- 元数据/结果为模块级内存缓存，随本次页面会话；SQL 草稿按连接 ID 保存于内存；仅工作区 ID 持久化到 `localStorage`（`dbWorkbench.workspaceId`）。整页刷新后草稿/结果/缓存不恢复，连接元数据仍在（密码需重输）。
-- 结果面板 LRU 最多 3 个连接底部结果、SQLite catalog LRU 6 个；懒加载元数据按连接/库/schema/表分键，切换工作区清除该工作区元数据，连接编辑/删除清相关缓存。编辑/清空只影响该连接。
-- 已知限制：右侧栏由 DSH 会话上下文提供；跨库 PostgreSQL 查询不支持；MySQL 默认无库时未限定表需先选活动库或写 `db.table`；补全不解析任意复杂 SQL；未完整验证暗色主题、极窄/触屏与屏幕阅读器人工走查、真实 CA/TLS 证书端点；连接暂不支持 SSH 隧道/代理/自定义 CA 表单。数据库原生类型到 JSON 的映射保留安全表示，不保证所有厂商扩展类型语义。
+- `npm run build:client` 用 esbuild 将 `src/client.js`、`src/editor.js` 编成根 `client.js`（React 仍外部化通过宿主 `hostRequire('react')`）；从 metafile 实际 bundled 第三方包生成 `THIRD_PARTY_NOTICES.md`（14 个包，随包分发）。`devDependencies` 锁精确版本，运行时不需 devDependencies/构建脚本。
+- 草稿/结果/元数据/页签仅模块级内存，整页刷新后不恢复；连接元数据由 Host 保存，密码只在内存。`.sql` 文件读取/导出为浏览器本地文件，不把凭据或数据库内容写回插件配置。
+- 已知限制：例程/对象定义权限不足会报可读错误；PG 表 DDL 是从系统目录合成的 `CREATE TABLE` 列定义（非 `pg_dump` 全量索引/约束/权限脚本），视图为 `CREATE OR REPLACE VIEW ... AS <pg_get_viewdef>` 包装，物化视图类似；MySQL 例程签名不显示参数列表，不提供调用模板；SQLite 不提供例程；未实现对象编辑向导/结构同步/诊断可视化等上述菜单范围外项目；复杂子查询/CTE 别名补全不强行猜测；暗色主题/极端窄屏/屏幕阅读器人工验收有限，TLS 真实证书端点与企业版本矩阵未完整验收。
 
 ## 测试与验证
 
 ```powershell
-npm run check          # Node 20 可跑：host/client/lib/scripts/src 语法
-npm run test:node20    # Node 20 静态：bundle 可加载、注入契约、字典/CSV/转义
+npm run check          # Node 20 可跑：src/lib/scripts/host 语法
+npm run test:node20    # Node 20 静态：产物可加载、注入契约、字典/读写文案、CSV/TSV 与导出
 $env:ELECTRON_RUN_AS_NODE = '1'
-& $env:DSH_NODE_EXECUTABLE --test   # DSH Electron Node 24：完整后端/客户端/编辑器测试
+& $env:DSH_NODE_EXECUTABLE --test test/unit.test.js test/sqlite.test.js test/backend-v2.test.js test/backend-v3.test.js test/client.test.js test/editor.test.js
 ```
 
-- `test/backend-v2.test.js`：MySQL 可选库省略、PG 引导库默认、v0.1 记录兼容、凭据作用域不含数据库、懒元数据服务/API 严格字段、SQL 门控、驱动行映射与上限、错误码。
-- `test/unit.test.js` + `test/sqlite.test.js`：原有 API/结果预算/存储上限/密码隔离回归；真实 `node:sqlite` 只读授权、文件哈希不变及硬超时恢复。网络 `catalog` 现在明确拒绝为 `INVALID_OPERATION`。
-- `test/client.test.js`：预构建产物可加载，左侧与原生右栏槽位注册/guide 定义，旧会话快捷 HOC 已移除，缺少右侧服务时左侧仍注册；中英文字典 key/占位符 parity 与新表单/补全提示文案；CSV/TSV 公式注入与通用结果助手。
-- `test/editor.test.js`：完整语句别名（含 FROM 在光标后）、MySQL/PG/SQLite `db.`/schema/table/别名/无 FROM 回退点号、限定/引号/下划线标识符、精确替换 from、不跨库误选同表名、当前 scope 错误可见、scope 变化或 CodeMirror abort 后迟到错误不报告。
-- 真实隔离验收使用独立临时 MySQL 8.0.46 datadir/随机回环端口，生成 235 个授权合成库与同库 `synth_000`/`synth_234` 同名表不同字段，不连接系统 `MySQL80` 服务；在真实 DSH 隔离 profile 安装 `0.2.0-dev.1` tarball，用实际 Chrome 操作：官方右侧 guide 卡片 → 右栏工作台、空初始库连接测试/保存、235 库搜索与 6 页分页、无库模式 `SELECT VERSION()`、选第 235 库、CodeMirror 高亮、`db.`/`table.`/别名后点号自动候选与 Enter/方向键/确认、实际查询返回对应字段。
-- 独立复核还用真实隔离原生 PostgreSQL 17（引导库 `postgres`、多数据库、带引号/连字符 schema 与对象、权限过滤）验证可见数据库/schema、同名表隔离、`SET LOCAL search_path` 后无前缀查询命中所选 schema、未授权拒绝；所有证据均为合成数据，临时文件/服务不进入 npm 包或 Git 提交。
+- `test/unit.test.js`：元数据/包版本、存储、预算、SQL 单语句形态扫描与危险/路径边界、凭据与 worker 隔离。
+- `test/sqlite.test.js`：真实 Node `node:sqlite` 读写、约束/外键拒绝、DDL/触发器/PRAGMA、`RETURNING`/内部的分号、尾部检测、文件仍限制在工作区且扩展加载禁用；保留旧只读文件哈希与超时隔离回归。
+- `test/backend-v2.test.js` + `test/backend-v3.test.js`：连接作用域、懒元数据/权限/API 严格字段；三驱动的读写选项、无只读标志、自动提交/会话设置、对象/例程/组与定义 API；MySQL `CALL`/尾部写入、PG `RETURNING` 超行上限 drain、SQLite FK/写更改计数、错误不误报、不重试与取消提示契约。
+- `test/editor.test.js`：完整语句别名/精确替换/限定符/stale 错误；新增 DataGrip 式大小写/分段/子序列排序、`sysu → sys_user`、573 列/603 表长列表前置匹配和空缓存懒读取回归。
+- `test/client.test.js`：槽位/右栏 guide/无旧快捷入口；中英文字典 parity 与读写新文案、无只读徽标/旧错误；预构建产物可加载；SQL 组合式函数导出防护；表格/编辑器/树/菜单契约静态回归（含首次点击 columns 请求与 idle 不伪装 loading）。
+- **真实隔离验收**：3 个真实引擎 Host 实例均通过，包括 MySQL 写会话 global `autocommit=0` 仍持久化、SQLite 外键拒写、PG 引号 schema/`CREATE DATABASE`/超行 `RETURNING` 等；本机临时 MySQL 8 fixture（独立 datadir、loopback `127.0.0.1:33087`）专门验证读写、对象分组/例程、多条控制台、SQL 文件、刷新、右键/菜单底边上翻与真实 DSH 中文 UI；独立 SQLite 工作区文件验证写入、外键与触发器。所有验收只写入 `.tmp` 隔离数据目录，不连接系统数据库服务，不使用桌面 profile。
+- 独立审查的 PostgreSQL 17 fixture 报告覆盖 PG 权限过滤/带引号与连字符标识符/同名表跨 schema/重载例程/定义 API/真实写；本机没有额外宣称未运行的平台矩阵。
 
 ### 已知未完整验收
 
-- 未对真实企业 PostgreSQL/MySQL 版本矩阵、所有厂商数据类型、TLS 真实证书端点或生产网络做完整验收；TLS 选项依据驱动配置与单元测试，仍应在目标部署自备只读账号和证书验证。
-- 暗色主题、极窄移动宽度、屏幕阅读器人工体验未做完整人工走查；自动化验证以 Chromium 为主。
-- 自动测试不连接任何外部数据库服务；真实数据库 fixture 仅按需本地/隔离启动并回收。
+- 未对真实企业 PostgreSQL/MySQL 全版本矩阵、所有厂商扩展类型、真实 CA/TLS 生产端点做完整验收；TLS 选项依据驱动配置与隔离测试，生产应自备只读/最小权限账号和受信证书。
+- 暗色主题、极窄触屏与完整无障碍人工走查、导入导出/ER/诊断等未声称的功能不在本轮范围。
